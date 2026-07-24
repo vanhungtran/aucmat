@@ -97,12 +97,14 @@ desc <- data.frame(
 )
 biomarker_summary <- merge(
   desc,
-  fit$results[, c("biomarker", "auc_raw", "conf_low", "conf_high",
+  fit$results[, c("biomarker", "auc_raw", "auc_strength",
+                   "effect_direction", "conf_low", "conf_high",
                    "p_value", "q_value")],
   by = "biomarker"
 )
-biomarker_summary <- biomarker_summary[order(-abs(biomarker_summary$auc_raw - 0.5)), ]
-biomarker_summary[, -1] <- round(biomarker_summary[, -1], 4)
+biomarker_summary <- biomarker_summary[order(-biomarker_summary$auc_strength), ]
+num_cols <- sapply(biomarker_summary, is.numeric)
+biomarker_summary[, num_cols] <- round(biomarker_summary[, num_cols], 4)
 ```
 
 ```{r biomarker_stats_dt, eval=have_dt}
@@ -142,23 +144,54 @@ would show up at every timepoint, not appear only on-treatment).
 print(fit)
 sum(fit$results$q_value < 0.05, na.rm = TRUE)
 hits <- fit$results[!is.na(fit$results$q_value) & fit$results$q_value < 0.05, ]
-hits[order(hits$auc_raw), c("biomarker", "auc_raw", "conf_low", "conf_high", "q_value")]
+hits <- hits[order(-hits$auc_strength), ]
 ```
 
-Eight proteins are significant at on-treatment, all with `auc_raw < 0.5` --
-systematically *lower* under rituximab. **aucmat never silently reverses a
-biomarker:** unlike most packages that force every AUC above 0.5 via
-`max(AUC, 1-AUC)`, it preserves the true `auc_raw` and provides
-`auc_strength` (0.5 + |auc_raw - 0.5|, always ≥ 0.5) for ranking alongside
-`effect_direction` for biological interpretation. An AUC of 0.15 and 0.85
-have identical `auc_strength` — both are maximally discriminative, just
-in opposite directions.
+Eight proteins are significant at on-treatment. All have `auc_raw < 0.5` and
+`effect_direction = "lower_in_positive"` — systematically *lower* under
+rituximab, consistent with B-cell depletion.
 
-Here, six of the eight hits (`FCRL2`, `CD22`, `TNFRSF13C`/BAFF-R,
-`TNFRSF13B`/TACI, `CD79B`, `CD72`) are canonical B-cell surface or
-B-cell-survival-signaling proteins. Finding exactly these suppressed in a
-blinded, randomized comparison is the textbook pharmacodynamic signature of
-anti-CD20 B-cell depletion -- not an after-the-fact story fit to noise.
+**aucmat never silently reverses a biomarker.** Most packages force every
+AUC above 0.5 via `max(AUC, 1-AUC)`, turning FCRL2's raw 0.035 into a
+misleading 0.965 without explanation. aucmat reports three linked columns:
+
+| Column | FCRL2 example | Meaning |
+|--------|--------------|---------|
+| `auc_raw` | 0.035 | Actual Mann-Whitney AUC — can be below 0.5 |
+| `auc_strength` | **0.965** | 0.5 + \|auc_raw − 0.5\| — the real discrimination (rank by this) |
+| `effect_direction` | `lower_in_positive` | Biological direction — depleted by rituximab |
+
+**FCRL2's `auc_raw = 0.035` is near-perfect discrimination.** It's below 0.5
+because the protein is *depleted* in the rituximab arm, not elevated. Flipping
+it to 0.965 without comment hides the mechanism; preserving the raw value
+makes the biology immediately interpretable.
+
+```{r hits_table}
+# Table 1: Proteins significant at q < 0.05, with annotations
+protein_annotations <- c(
+  FCRL2      = "Fc receptor-like 2",
+  CD22       = "B-cell receptor CD22",
+  TNFRSF13C  = "BAFF receptor (BAFF-R)",
+  IL17F      = "Interleukin-17F",
+  TNFRSF13B  = "Transmembrane activator (TACI)",
+  SPINK2     = "Serine peptidase inhibitor Kazal type 2",
+  CD79B      = "B-cell antigen receptor complex (CD79b)",
+  CD72       = "B-cell differentiation antigen CD72"
+)
+
+table1 <- hits[, c("biomarker", "auc_raw", "auc_strength",
+                    "effect_direction", "q_value")]
+table1$Annotation <- protein_annotations[table1$biomarker]
+table1 <- table1[, c("biomarker", "Annotation", "auc_raw",
+                      "auc_strength", "effect_direction", "q_value")]
+colnames(table1) <- c("Protein", "Annotation", "AUC (raw)",
+                       "AUC (strength)", "Direction", "q-value")
+rownames(table1) <- NULL
+knitr::kable(table1, digits = c(0, 0, 3, 3, 0, 0),
+             caption = paste("Proteins significant at q < 0.05,",
+             "rituximab vs. placebo on-treatment (Timepoint 3, n = 44).",
+             "All eight are lower_in_positive -- depleted by B-cell ablation."))
+```
 
 Cross-checking against bootstrap CI (small per-arm n here, ~21-23, is below
 where DeLong's asymptotic coverage is fully reliable):
