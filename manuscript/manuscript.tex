@@ -226,7 +226,12 @@ $\text{AUC}_{\text{strength}} = 0.5 + |\text{AUC}_{\text{raw}} - 0.5|$
 or \texttt{lower\_in\_positive}).  This distinction matters biologically: a
 tumor suppressor gene with $\text{AUC}_{\text{raw}} = 0.15$ discriminates
 just as strongly as an oncogene with $\text{AUC}_{\text{raw}} = 0.85$, but
-with the opposite biological interpretation.
+with the opposite biological interpretation. In the BeatMG proteomics
+application (Section~\ref{sec:beatmg}), all eight significant on-treatment
+biomarkers have $\text{AUC}_{\text{raw}} < 0.5$---canonical B-cell markers
+depleted by rituximab's anti-CD20 mechanism. Flipping these to above~0.5
+would obscure the pharmacodynamic signature; preserving the raw direction
+makes the depletion immediately interpretable.
 
 \subsection{DeLong variance and joint covariance}
 
@@ -519,6 +524,7 @@ power_auc_matrix(
 
 % ==========================================================================
 \section{Real-Data Application: BeatMG Proteomics}
+\label{sec:beatmg}
 % ==========================================================================
 
 The examples above use simulated data with known ground truth.

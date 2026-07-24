@@ -606,6 +606,53 @@ data.frame(
 - Sun X, Xu W (2014). Fast implementation of DeLong's algorithm for
   comparing the areas under correlated ROC curves. *IEEE Signal Processing
   Letters*, 21, 1389–1393.
+
+## From Simulation to Screening: Direction Matters
+
+When you feed simulated data into `aucmat()`, the screening output preserves
+the actual direction of each biomarker. Even though `simulate_auc_matrix()`
+and friends construct biomarkers with `target_auc > 0.5` (positive
+direction by design), real-world data often contains biomarkers that are
+*lower* in the positive class — a tumour suppressor, a depleted protein, a
+down-regulated gene.
+
+**aucmat never silently reverses a biomarker to force AUC above 0.5.**
+Three columns capture the full picture:
+
+| Column | Meaning | Example |
+|--------|---------|---------|
+| `auc_raw` | Actual Mann-Whitney AUC (may be < 0.5) | 0.15 or 0.85 |
+| `auc_strength` | $0.5 + |\text{auc\_raw} - 0.5|$ — always ≥ 0.5 | 0.85 for both |
+| `effect_direction` | `higher_in_positive` or `lower_in_positive` | distinguishes them |
+
+**An AUC of 0.15 discriminates just as strongly as 0.85** — both have
+`auc_strength = 0.85`. The only difference is whether the biomarker is
+depleted or elevated in the positive class. For the BeatMG on-treatment
+proteomics, canonical B-cell markers like `FCRL2`, `CD22`, and `CD79B`
+all have `auc_raw < 0.5` after rituximab therapy, exactly as expected
+from B-cell depletion.
+
+```{r sim_direction}
+# Simulate with positive-direction targets (default)
+set.seed(123)
+sim <- simulate_auc_matrix(n = 200, prevalence = 0.5,
+                            target_aucs = runif(300, 0.55, 0.95),
+                            structure = "exchangeable", correlation = 0.2)
+X <- as.matrix(sim$data[, setdiff(names(sim$data), "truth")])
+fit <- aucmat(X, sim$data$truth, ci = "delong", adjust = "BH")
+
+# All simulated biomarkers have auc_raw > 0.5 (by design)
+table(fit$results$effect_direction)
+
+# But in real data, you would find both directions -- and both matter.
+# Rank by auc_strength for prioritisation regardless of direction:
+head(fit$results[order(-fit$results$auc_strength),
+     c("biomarker", "auc_raw", "auc_strength", "effect_direction")])
+
+# To recover traditional AUC (always at least 0.5):
+fit$results$auc_traditional <- pmax(fit$results$auc_raw, 1 - fit$results$auc_raw)
+```
+
 ## Citation
 
 If you use aucmat, please cite:
