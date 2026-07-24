@@ -8,16 +8,18 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/vanhungtran/aucmat/blob/main/DESCRIPTION)
+[`inst/CITATION`](https://github.com/vanhungtran/aucmat/blob/HEAD/inst/CITATION)
 
-VH Huynh-Tran L (2026). *aucmat: Scalable and Statistically Principled
-ROC Analysis for High-Dimensional Biomarker Matrices*. R package version
-0.2.0, <https://github.com/vanhungtran/aucmat>.
+Van Hung (Huynh) Tran (2026). *vanhungtran/aucmat: aucmat v.0.1.0*
+(Version aucmat) [Computer software]. Zenodo.
+<https://doi.org/10.5281/zenodo.21532413>.
 
-    @Manual{,
-      title = {aucmat: Scalable and Statistically Principled ROC Analysis for High-Dimensional Biomarker Matrices},
-      author = {Lucas {VH Huynh-Tran}},
-      year = {2026},
-      note = {R package version 0.2.0},
-      url = {https://github.com/vanhungtran/aucmat},
+    @software{tran_aucmat_2026,
+      author    = {Van Hung (Huynh) Tran},
+      title     = {{vanhungtran/aucmat: aucmat v.0.1.0}},
+      year      = {2026},
+      version   = {aucmat},
+      publisher = {Zenodo},
+      doi       = {10.5281/zenodo.21532413},
+      url       = {https://doi.org/10.5281/zenodo.21532413}
     }
