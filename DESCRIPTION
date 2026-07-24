@@ -1,5 +1,5 @@
 Package: aucmat
-Title: ROC Analysis for High-Dimensional Biomarker Matrices
+Title: Scalable and Statistically Principled ROC Analysis for High-Dimensional Biomarker Matrices
 Version: 0.2.0
 Date: 2026-07-23
 Authors@R:

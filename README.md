@@ -11,7 +11,7 @@
 <a href="https://doi.org/10.5281/zenodo.21532413"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.21532413.svg" alt="DOI" /></a>
 </p>
 
-**ROC analysis for high-dimensional biomarker matrices in R.**
+**Scalable and statistically principled ROC analysis for high-dimensional biomarker matrices in R.**
 
 `aucmat` is a matrix-first R package for univariate screening and ranking of
 molecular biomarkers (genes, proteins, metabolites) measured on the same
