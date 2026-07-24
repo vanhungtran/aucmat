@@ -110,13 +110,14 @@ bootstrap_auc_distribution <- function(x, pos, neg, boot_n = 2000,
 #' @param boot_aucs Numeric vector of bootstrap AUC replicates.
 #' @param point_est Point estimate (original AUC).
 #' @param conf_level Confidence level.
-#' @param method One of "percentile" (default), "bca", or "normal".
+#' @param method One of "percentile" (default), "bc" (bias-corrected
+#'   percentile), or "normal".
 #'
 #' @return Named vector with `conf_low`, `conf_high`.
 #' @noRd
 #' @keywords internal
 .bootstrap_ci <- function(boot_aucs, point_est, conf_level = 0.95,
-                           method = c("percentile", "bca", "normal")) {
+                           method = c("percentile", "bc", "normal")) {
   method <- match.arg(method)
   alpha <- (1 - conf_level) / 2
 
@@ -136,12 +137,12 @@ bootstrap_auc_distribution <- function(x, pos, neg, boot_n = 2000,
     ))
   }
 
-  # BCa (bias-corrected and accelerated)
-  if (method == "bca") {
+  # Bias-corrected percentile (acceleration fixed to zero;
+  # jackknife acceleration not yet implemented, so this is BC not BCa)
+  if (method == "bc") {
     n   <- length(boot_aucs)
     z0  <- stats::qnorm(sum(boot_aucs < point_est, na.rm = TRUE) / n)
-    # Acceleration: jackknife not available without original data.
-    # Use a simple approximation: a = 0 (reduces to bias-corrected percentile).
+    a   <- 0  # acceleration: jackknife not available without original data
     a   <- 0
     z_a <- stats::qnorm(c(alpha, 1 - alpha))
     alpha1 <- stats::pnorm(z0 + (z0 + z_a[1]) / (1 - a * (z0 + z_a[1])))

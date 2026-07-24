@@ -18,7 +18,9 @@
 #'   or factor with ambiguous ordering.  Ignored for logical and numeric
 #'   `0/1` outcomes.
 #' @param ci Confidence interval method: `"delong"` (default),
-#'   `"bootstrap"`, or `"none"`.
+#'   `"bootstrap"`, or `"none"`.  Note: `"none"` disables all inference
+#'   (standard errors, confidence intervals, and p-values), so multiplicity
+#'   adjustment will produce `NA` q-values.
 #' @param conf_level Confidence level in (0, 1).  Default 0.95.
 #' @param alternative Alternative hypothesis: `"two.sided"` (default),
 #'   `"greater"`, or `"less"`.
@@ -68,6 +70,17 @@ aucmat <- function(X,
   adjust    <- match.arg(adjust)
   na_action <- match.arg(na_action)
 
+  # ---- 0. Validate scalar arguments ----
+  if (!is.numeric(conf_level) || length(conf_level) != 1L ||
+      conf_level <= 0 || conf_level >= 1)
+    stop("conf_level must be a single value in (0, 1).")
+  if (!is.numeric(boot_n) || length(boot_n) != 1L || boot_n < 1L)
+    stop("boot_n must be a single positive integer.")
+  if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L))
+    stop("seed must be a single integer or NULL.")
+  if (!is.logical(retain_data) || length(retain_data) != 1L || is.na(retain_data))
+    stop("retain_data must be TRUE or FALSE.")
+
   # ---- 1. Validate and normalise inputs ----
   if (!is.matrix(X) && !is.data.frame(X))
     stop("X must be a numeric matrix or data.frame.")
@@ -82,6 +95,14 @@ aucmat <- function(X,
   if (any(is.infinite(X)))
     stop("X contains infinite values. Columns: ",
          paste(cn[apply(X, 2, function(v) any(is.infinite(v)))], collapse = ", "))
+
+  if (!is.null(feature_metadata)) {
+    if (!is.data.frame(feature_metadata))
+      stop("feature_metadata must be a data.frame or NULL.")
+    fm_nms <- rownames(feature_metadata)
+    if (is.null(fm_nms) || !all(cn %in% fm_nms))
+      stop("rownames(feature_metadata) must contain all column names of X.")
+  }
 
   if (length(y) != nrow(X))
     stop("Length of y (", length(y), ") must match nrow(X) (", nrow(X), ").")
@@ -100,23 +121,29 @@ aucmat <- function(X,
 
   pos <- y_norm == levels(y_norm)[2L]
   neg <- !pos
-  n_total <- nrow(X)
+  n_original <- nrow(X)      # before any exclusion
 
   if (sum(pos) < 1L || sum(neg) < 1L)
     stop("y must contain at least one positive and one negative observation.")
 
   # ---- 2. Missing-data masks ----
+  n_missing_original <- colSums(is.na(X))
+  n_excluded_complete <- 0L
+
   if (na_action == "complete") {
     complete_mask <- stats::complete.cases(X)
     if (!all(complete_mask)) {
-      X <- X[complete_mask, , drop = FALSE]
-      pos <- pos[complete_mask]
-      neg <- neg[complete_mask]
+      n_excluded_complete <- sum(!complete_mask)
+      X       <- X[complete_mask, , drop = FALSE]
+      pos     <- pos[complete_mask]
+      neg     <- neg[complete_mask]
+      y_norm  <- y_norm[complete_mask]  # keep y consistent for retain_data
     }
   }
 
   n_missing <- colSums(is.na(X))
-  missing_fraction <- n_missing / n_total
+  missing_fraction <- n_missing_original / n_original
+  n_analysis <- nrow(X)
 
   # ---- 3. Matrix AUC computation ----
   results <- .compute_matrix_auc(X, pos, neg)
@@ -125,12 +152,18 @@ aucmat <- function(X,
   prauc_df <- .compute_matrix_prauc(X, pos, neg)
   results$prauc <- prauc_df$prauc
 
-  results$n_total          <- n_total
-  results$n_missing        <- n_missing
+  results$n_total          <- n_original
+  results$n_missing        <- n_missing_original
   results$missing_fraction <- missing_fraction
 
   # ---- 4. Inference ----
-  if (!is.null(seed)) set.seed(seed)
+  if (!is.null(seed)) {
+    if (!is.null(globalenv()$.Random.seed)) {
+      old_seed <- globalenv()$.Random.seed
+      on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
+    }
+    set.seed(seed)
+  }
 
   results <- .apply_inference(results, X, pos, neg,
                                ci = ci, conf_level = conf_level,
@@ -161,13 +194,14 @@ aucmat <- function(X,
 
   # ---- 8. Assemble result object ----
   sample_summary <- list(
-    n_total     = n_total,
-    n_used      = sum(keep_y),
-    n_excluded  = sum(!keep_y),
-    n_positive  = sum(pos),
-    n_negative  = sum(neg),
-    positive_class = levels(y_norm)[2L],
-    negative_class = levels(y_norm)[1L]
+    n_original           = n_original,
+    n_excluded_missing_y = sum(!keep_y),
+    n_excluded_complete  = n_excluded_complete,
+    n_analysis           = n_analysis,
+    n_positive           = sum(pos),
+    n_negative           = sum(neg),
+    positive_class       = levels(y_norm)[2L],
+    negative_class       = levels(y_norm)[1L]
   )
 
   settings <- list(

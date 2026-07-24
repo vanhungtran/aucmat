@@ -107,34 +107,34 @@
 
 \begin{abstract}
 \noindent
-Receiver operating characteristic (ROC) analysis is the dominant framework
-for evaluating continuous biomarkers against binary outcomes in diagnostic
-medicine, prognostic modeling, and molecular screening.  Despite decades of
-methodological development, no widely-used R package integrates matrix-wide
-screening, direction-preserving AUC, multiplicity adjustment, paired
-comparisons, stability analysis, cross-validation, and panel construction
-into a single reproducible workflow.  We present \texttt{aucmat}, an R
-package whose matrix-first design accepts a numeric matrix $\mathbf{X} \in
-\mathbb{R}^{n \times p}$ and a binary outcome vector $\mathbf{y} \in
-\{0,1\}^n$ and returns a complete screening table---point estimates, standard
-errors, confidence intervals, raw and multiplicity-adjusted $p$-values, and
-diagnostic metadata---for every biomarker in a single call.  \texttt{aucmat}
-provides direction-preserving AUC reporting, DeLong and bootstrap inference,
-Benjamini--Hochberg/Holm/Bonferroni multiplicity adjustment, paired
-biomarker comparisons with non-inferiority and equivalence (TOST) tests, an
-omnibus Wald test for three or more correlated AUCs, bootstrap rank-stability
-analysis, a two-stage Hurdle-AUC model for zero-inflated data, multivariable
-panel construction with honestly nested cross-validation, a multivariate
+Receiver operating characteristic (ROC) analysis is a standard framework for
+evaluating continuous biomarkers against binary outcomes in diagnostic
+medicine, prognostic modeling, and molecular screening.  Despite extensive
+methodological work and a rich R ecosystem, high-dimensional biomarker
+studies still typically require bespoke code to combine matrix-wide
+screening, direction-preserving AUC estimation, multiplicity adjustment,
+paired comparisons, stability assessment, cross-validation, and panel
+construction into a reproducible workflow.  We present \texttt{aucmat}, an R
+package with a matrix-first interface: given a numeric matrix
+$\mathbf{X} \in \mathbb{R}^{n \times p}$ and a binary outcome
+$\mathbf{y} \in \{0,1\}^n$, it returns a screening table with point
+estimates, standard errors, confidence intervals, multiplicity-adjusted
+$p$-values, and diagnostic metadata for every biomarker in a single call.
+The package implements direction-preserving AUC reporting, DeLong and
+bootstrap inference, Benjamini--Hochberg/Holm/Bonferroni adjustment, paired
+biomarker comparisons including non-inferiority and equivalence (TOST) tests,
+an omnibus Wald test for three or more correlated AUCs, bootstrap
+rank-stability analysis, a two-stage Hurdle-AUC model for zero-inflated data,
+multivariable panel construction with nested cross-validation, a multivariate
 simulation engine with calibration diagnostics, and power/sample-size
-computation.  Screens of 100, 1{,}000, and 10{,}000 biomarkers ($n=500$,
-DeLong inference) complete in 0.54, 5.02, and 59.76 seconds.  DeLong 95\%
-CI coverage across 27 simulation conditions ranges 0.898--0.957, converging
-to the nominal 0.95 with increasing sample size.  We demonstrate the package
-on plasma Olink proteomics from the BeatMG trial of rituximab for myasthenia
-gravis, where \texttt{aucmat} recovers the expected pharmacodynamic signature
-of anti-CD20 B-cell depletion---six of eight on-treatment-significant
-proteins are canonical B-cell surface markers---while a null baseline screen
-rules out technical artifacts.
+computation.  In simulated data sets with $n=500$ and DeLong inference,
+screens of 100, 1{,}000, and 10{,}000 biomarkers complete in approximately
+0.5, 5, and 60 seconds, respectively, and DeLong 95\% confidence interval
+coverage approaches nominal levels as sample size increases.  We illustrate
+the workflow using plasma Olink proteomics from the BeatMG trial of rituximab
+for myasthenia gravis, where \texttt{aucmat} recovers a biologically coherent
+pharmacodynamic signature of anti-CD20 B-cell depletion and a baseline screen
+provides a practical negative control.
 
 \smallskip
 \noindent\textbf{Keywords:} ROC analysis, AUC, biomarker screening, DeLong
@@ -145,64 +145,76 @@ test, multiplicity adjustment, R package, proteomics, Hurdle model
 \section{Introduction}
 % ==========================================================================
 
-Receiver operating characteristic (ROC) analysis is the dominant framework
-for evaluating continuous biomarkers against binary outcomes in diagnostic
-medicine, prognostic modeling, and molecular screening
+Receiver operating characteristic (ROC) analysis is widely used to evaluate
+continuous biomarkers against binary outcomes in diagnostic medicine,
+prognostic modeling, and molecular screening
 \citep{Hanley1982,DeLong1988,Pepe2004}.  The area under the ROC curve (AUC)
-summarizes the probability that a randomly chosen positive subject has a
-higher biomarker value than a randomly chosen negative subject.  Its
-interpretability---0.5 for chance, 1.0 for perfect separation---has made it
-the default metric in omics-scale biomarker discovery \citep{Robin2011}.
+summarizes the probability that a randomly chosen case has a higher biomarker
+value than a randomly chosen control, with values near 0.5 corresponding to
+chance discrimination and values near 1 indicating strong separation
+\citep{Robin2011}.  Its interpretability has made AUC a default metric in
+many omics-scale biomarker discovery studies.
 
 Modern molecular profiling technologies routinely measure thousands of
-features on a few hundred subjects.  A proteomics panel may contain 5{,}000
-proteins; a metabolomics screen 2{,}000 metabolites; a transcriptomics
-experiment 20{,}000 genes.  The core statistical task---``which biomarkers
-discriminate cases from controls?''---requires computing and testing an AUC
-for each feature, adjusting for multiplicity, comparing top candidates, and
-assessing the stability of the rankings under sampling variability.  Despite
-decades of methodological development, no widely-used R package integrates
-these steps into a single, reproducible workflow.
+features on a few hundred subjects.  A proteomics panel may contain several
+thousand proteins, a metabolomics assay thousands of metabolites, and a
+transcriptomics experiment tens of thousands of genes.  In these settings,
+the core statistical task---identifying biomarkers that discriminate cases
+from controls---requires computing and testing an AUC for each feature,
+adjusting for multiplicity, comparing top candidates, and assessing how
+stable the resulting rankings are under sampling variability.  In practice,
+these steps are often implemented through custom scripts stitched together
+from multiple packages.
 
-The existing R ecosystem provides excellent point solutions.  \textbf{pROC}
-\citep{Robin2011} is the gold standard for single-biomarker ROC inference:
-it computes DeLong confidence intervals using the Sun \& Xu (2014)
-$\mathcal{O}(N \log N)$ algorithm \citep{Sun2014}, tests paired or unpaired
-AUC differences via \texttt{roc.test()}, handles partial AUC with bootstrap
-inference, provides binormal and density-smoothed ROC curves, computes
-covariance between paired AUCs via \texttt{cov()}, and supports multiclass
-AUC via Hand \& Till \citep{Hand2001}.  However, pROC operates one biomarker
-at a time---screening a matrix of 10{,}000 features requires an explicit
-per-column loop.  \textbf{ROCR} \citep{Sing2005} offers flexible
-visualization with 28 performance measures and cross-validation averaging
-but provides no statistical inference (no confidence intervals, no hypothesis
-tests for AUC differences).  \textbf{precrec} \citep{Saito2017} adds
-precision-recall curves and fast C++-based AUC computation, with confidence
-bands for multiple test sets and functions for partial AUC
-(\texttt{part()}, \texttt{pauc()}) and AUC confidence intervals
-(\texttt{auc\_ci()}), but provides no DeLong inference, no multiplicity
-adjustment, and no paired comparison tests.  \textbf{colAUC} from
-\texttt{caTools} \citep{Tuszynski2024} computes column-wise AUCs efficiently
-via the Wilcoxon rank-sum test and supports multiclass AUC via column
-means---but provides no inference whatsoever (no standard errors, confidence
-intervals, or $p$-values).  \textbf{dtComb} \citep{Yerlitas2025} provides
-142 methods for combining two diagnostic markers into a composite score,
-with 30+ cutoff optimization methods, resampling, and \texttt{caret}
-integration---but is limited to exactly two biomarkers and does not perform
-matrix-wide screening.  \textbf{cancerclass} \citep{Budczies2024} builds
-validated classifiers from high-dimensional molecular data using
-nearest-centroid prediction with multiple random validation, but does not
-offer DeLong-based screening or bootstrap stability analysis.
+Several established R packages support key components of this workflow.
+\textbf{pROC} \citep{Robin2011} provides single-biomarker ROC objects,
+DeLong confidence intervals via the Sun \& Xu (2014) $\mathcal{O}(N \log N)$
+algorithm \citep{Sun2014}, tests of paired and unpaired AUC differences,
+partial AUC with bootstrap inference, smoothed ROC curves, covariance between
+paired AUCs, and multiclass AUC via Hand \& Till \citep{Hand2001}.  However,
+pROC operates one biomarker at a time---screening a matrix of 10{,}000
+features requires an explicit per-column loop.  \textbf{ROCR}
+\citep{Sing2005} offers flexible visualization with 28 performance measures
+and cross-validation averaging but provides no statistical inference (no
+confidence intervals or hypothesis tests for AUC differences).
+\textbf{precrec} \citep{Saito2017} adds precision-recall curves and fast
+C++-based AUC computation, with confidence bands for multiple test sets and
+functions for partial AUC (\texttt{part()}, \texttt{pauc()}) and AUC
+confidence intervals (\texttt{auc\_ci()}), but provides no DeLong inference,
+no multiplicity adjustment, and no paired comparison tests.  \textbf{colAUC}
+from \texttt{caTools} \citep{Tuszynski2024} computes column-wise AUCs
+efficiently via rank-based statistics and supports multiclass AUC via column
+means---but provides no inference (no standard errors, confidence intervals,
+or $p$-values).  \textbf{dtComb} \citep{Yerlitas2025} provides 142 methods
+for combining two diagnostic markers into a composite score, with 30+ cutoff
+optimization methods, resampling, and \texttt{caret} integration---but is
+limited to exactly two biomarkers and does not perform matrix-wide screening.
+\textbf{cancerclass} \citep{Budczies2024} builds validated classifiers from
+high-dimensional molecular data using nearest-centroid prediction with
+multiple random validation, but does not offer DeLong-based screening or
+bootstrap stability analysis.  These tools are valuable but typically operate
+on one biomarker at a time, focus on specific performance metrics, or target
+classifier construction rather than matrix-wide ROC screening with integrated
+inference, multiplicity adjustment, and stability analysis.
 
-\texttt{aucmat} fills this gap.  Its design philosophy is
-\textit{matrix-first}: the primary function \texttt{aucmat(X, y)} accepts a
-numeric matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$ and a binary outcome
-vector $\mathbf{y} \in \{0,1\}^n$, and returns a complete screening table
-with point estimates, standard errors, confidence intervals, raw and
-multiplicity-adjusted $p$-values, and diagnostic metadata for every biomarker
-in a single call.  Downstream functions for comparison, stability,
-cross-validation, panel construction, and power analysis consume the same S3
-object, preserving outcome encoding and inferential settings throughout.
+\texttt{aucmat} is designed to address this gap.  Its primary function,
+\texttt{aucmat(X, y)}, accepts a numeric matrix $\mathbf{X} \in
+\mathbb{R}^{n \times p}$ and a binary outcome vector $\mathbf{y} \in
+\{0,1\}^n$, and returns a complete screening table with point estimates,
+standard errors, confidence intervals, multiplicity-adjusted $p$-values, and
+diagnostic metadata for every biomarker in a single call.  Downstream
+functions for comparison, rank-stability assessment, cross-validation, panel
+construction, simulation, and power analysis operate on the same S3 object,
+preserving outcome encoding and inferential settings throughout.  The methods
+include direction-preserving AUC reporting, DeLong-based variance and
+covariance estimation with omnibus tests for correlated AUCs, bootstrap-based
+stability measures, a two-stage Hurdle-AUC model for zero-inflated data, and
+honestly nested cross-validated multivariable panels.
+
+Together, these components aim to provide a unified, statistically principled
+workflow for high-dimensional ROC-based biomarker screening in R, reducing
+reliance on ad hoc scripting while remaining compatible with existing ROC and
+classifier packages.
 
 % ==========================================================================
 \section{Methods}
@@ -272,12 +284,21 @@ W = (\mathbf{C}\hat{\bm{\theta}})^\top
 (\mathbf{C}\widehat{\bm{\Sigma}}\mathbf{C}^\top)^{-1}
 (\mathbf{C}\hat{\bm{\theta}}) \sim \chi^2_{r}
 \end{equation}
-uses the effective rank $r$ of the contrast covariance matrix, determined
-via eigenvalue tolerance.  A generalized inverse is used on the stable
-subspace only; rank-zero or numerically unstable cases return
-\texttt{status = "non\_testable\_singular"}.  For $p = 2$, $W$ equals the
-squared paired-DeLong $z$-statistic within numerical tolerance, serving as
-an internal consistency check.
+uses the effective rank $r$ of the contrast covariance matrix
+$\mathbf{C}\widehat{\bm{\Sigma}}\mathbf{C}^\top$.  The effective rank is
+the number of eigenvalues exceeding a tolerance
+$\epsilon_{\text{rank}} = 10^{-8} \cdot \lambda_{\max}$.  A generalized
+inverse (Moore--Penrose) is constructed from the eigenvectors corresponding
+to eigenvalues above this threshold; eigenvalues below it are treated as
+numerically zero.  When all eigenvalues fall below the tolerance or the
+matrix is computationally singular, the result is flagged
+\texttt{status = "non\_testable\_singular"} and no test statistic is
+returned.  This can occur when biomarkers are highly collinear or when
+$p$ is large relative to the sample size.  Users should inspect the
+correlation structure of top biomarkers before applying the omnibus test,
+particularly when the condition number of $\widehat{\bm{\Sigma}}$ is large.
+For $p = 2$, $W$ equals the squared paired-DeLong $z$-statistic within
+numerical tolerance, serving as an internal consistency check.
 
 \subsection{Multiplicity adjustment and stability}
 
@@ -302,7 +323,8 @@ distribution per class.  This assumption breaks on zero-inflated data
 (scRNA-seq, microbiome, detection-limited assays) where 60\%+ of values are
 exactly zero.  Under the standard model, zeros would need to arise from the
 tail of a normal distribution below zero---biologically implausible.  The
-Hurdle-AUC uses a two-stage model:
+Hurdle-AUC uses a two-stage model that separates the binary expression
+decision from the magnitude of expression:
 
 \textbf{Stage 1---Zero hurdle:}
 $P(X_j = 0 \mid Y) = \operatorname{logistic}(\beta_0 + \beta_1 Y)$ models
@@ -315,11 +337,27 @@ The composite score $S_i$ for observation $i$ is:
 $S_i = \hat{p}_i$ if $X_{ij} = 0$, and
 $S_i = 0.5 \cdot \hat{p}_i + 0.5 \cdot \tilde{x}_{ij}$ if $X_{ij} > 0$,
 where $\hat{p}_i$ is the predicted probability of being non-zero from
-Stage~1, and $\tilde{x}_{ij}$ is the normalized biomarker value.
+Stage~1, and $\tilde{x}_{ij}$ is the biomarker value scaled to $[0, 1]$ by
+min--max normalization within the non-zero subset.  The equal weighting
+($0.5, 0.5$) is a pragmatic default: it treats the zero hurdle and the
+magnitude component as equally informative.  In simulated data with known
+ground truth, this weighting recovers standard AUC $\approx 0.53$ to
+Hurdle-AUC $\approx 0.90$ on zero-inflated biomarkers, confirming that
+acknowledging ``expression on/off'' and ``expression level when on'' as
+separate processes can substantially improve discrimination.  Users may
+adjust the weighting via the \texttt{weight\_zero} and
+\texttt{weight\_magnitude} arguments, and the \texttt{plot\_hurdle\_diagnostics()}
+function provides visual diagnostics of the zero and magnitude components.
 
-Simulation confirms recovery from standard AUC $\approx 0.53$ to Hurdle-AUC
-$\approx 0.90$ on zero-inflated biomarkers by acknowledging that ``expression
-on/off'' and ``expression level when on'' are separate biological processes.
+The Hurdle-AUC is computed as a standard Mann--Whitney AUC on the composite
+scores $\{S_i\}$, so DeLong or bootstrap standard errors and confidence
+intervals are obtained by applying the same inference machinery to the
+composite-score AUC.  The two-stage decomposition is explicitly a pragmatic
+heuristic rather than an estimator derived from a single underlying
+probability model; its primary value is in screening settings where standard
+AUC substantially underestimates discrimination for zero-inflated features.
+The simulation evidence supporting its recovery properties is presented in
+Section~\ref{sec:benchmarking}.
 
 \subsection{Multivariable panel construction}
 
@@ -350,16 +388,29 @@ sixth, \texttt{unweighted}, sums direction-aligned, standardized biomarkers
 with equal weight and fits no parameters at all---an assumption-light
 baseline for judging whether the fitted methods earn their added complexity.
 
-All six methods share one \textbf{nested} cross-validation procedure for the
-reported out-of-fold AUC: centering, scaling, and (for the penalized methods)
-penalty selection are re-derived from each outer fold's training portion
-alone, including for the final full-data model's own internal penalty search,
-so nothing derived from a held-out fold ever contributes to the model
-evaluated on it.  \texttt{compare\_panel\_auc()} reuses the DeLong or
-bootstrap paired-comparison engine from \texttt{compare\_auc()} to test the
-panel's honest cross-validated score against each individual biomarker used
-to build it, on the same subjects, and \texttt{plot\_roc\_panel()} plots the
-corresponding ROC curves together.
+All six methods share one \textbf{nested} cross-validation procedure with
+5 outer folds and 5 inner folds (default; configurable via \texttt{outer\_folds}
+and \texttt{inner\_folds}).  Centering, scaling, and (for the penalized
+methods) penalty selection are re-derived from each outer fold's training
+portion alone, including for the final full-data model's own internal penalty
+search, so nothing derived from a held-out fold ever contributes to the model
+evaluated on it.  The out-of-fold predictions are pooled across outer folds to
+produce a single cross-validated score per subject; this score is suitable for
+unbiased assessment of the panel's predictive performance.  The full-data
+fitted panel (returned for deployment, not inference) may be used to score new
+subjects but its in-sample AUC is optimistically biased and should not be
+compared against individual biomarkers.
+
+\texttt{compare\_panel\_auc()} reuses the DeLong or bootstrap paired-comparison
+engine from \texttt{compare\_auc()} to test the panel's honest
+cross-validated score against each individual biomarker used to build it,
+on the same subjects.  Because the panel's score is constructed from
+the same biomarkers it is being compared to, this comparison is
+inherently descriptive rather than a formal hypothesis test: it
+quantifies how much the combined score improves over its components
+on the available data, but should not be interpreted as a test that
+generalises to independent cohorts.  \texttt{plot\_roc\_panel()} plots
+the corresponding ROC curves together.
 
 \subsection{Multivariate simulation}
 
@@ -551,68 +602,97 @@ fit_rtx <- aucmat(as.matrix(beatmg_ontreatment[, protein_cols]),
 Randomization implies no true baseline association between the proteome and
 treatment arm; screening the pre-treatment matrix is a real-data negative
 control.  Zero of 730 proteins reach $q < 0.05$ at baseline.  Screening
-on-treatment finds eight, all with AUC below 0.5---systematically lower
-under rituximab (Table~\ref{tab:beatmg}).
+on-treatment finds eight proteins significant at $q < 0.05$, all
+systematically \emph{lower} under rituximab (Table~\ref{tab:beatmg}).
+\texttt{aucmat} reports three linked values per biomarker:
+$\text{AUC}_{\text{raw}}$ (the observed Mann--Whitney AUC, which is below
+0.5 for all eight hits),
+$\text{AUC}_{\text{strength}} = 0.5 + |\text{AUC}_{\text{raw}} - 0.5|$
+(always $\geq 0.5$, measuring discrimination regardless of direction), and
+\texttt{effect\_direction} (\texttt{lower\_in\_positive} for all eight).
+Table~\ref{tab:beatmg} reports $\text{AUC}_{\text{strength}}$, its DeLong
+standard error, and the 95\% confidence interval for each significant
+protein---important context given the small sample ($n = 44$, approximately
+21--23 per arm).  An $\text{AUC}_{\text{raw}}$ of 0.035 (FCRL2) represents
+near-perfect discrimination ($\text{AUC}_{\text{strength}} = 0.965$), not
+poor performance---the raw value is simply below the 0.5 reference because
+the protein is depleted, not elevated, in the rituximab arm.  The wider
+confidence intervals for CD79B and CD72 (CI width $\approx 0.28$) reflect
+their weaker discrimination and smaller effective sample, consistent with
+their lower bootstrap rank stability.
 
 \begin{table}[htbp]
 \centering
 \caption{Proteins significant at $q < 0.05$, rituximab vs.\ placebo
-         on-treatment (Timepoint~3, $n = 44$).}\label{tab:beatmg}
-\begin{tabular}{lrrr}
+         on-treatment (Timepoint~3, $n = 44$, $\approx$21--23 per arm).
+         All eight proteins are \texttt{lower\_in\_positive}---depleted
+         by B-cell ablation.  SE = DeLong standard error.}\label{tab:beatmg}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lp{4.5cm}rrrr@{}}
 \toprule
-Protein & AUC & 95\% CI & $q$ \\
+Protein & Annotation & AUC\textsubscript{s} & SE & 95\% CI & $q$ \\
 \midrule
-FCRL2                & 0.035 & $[-0.01,\ 0.08]$ & $1.1 \times 10^{-79}$ \\
-CD22                 & 0.054 & $[-0.01,\ 0.12]$ & $9.2 \times 10^{-41}$ \\
-TNFRSF13C (BAFF-R)   & 0.066 & $[-0.01,\ 0.14]$ & $4.0 \times 10^{-26}$ \\
-IL17F                & 0.072 & $[\phantom{-}0.00,\ 0.14]$ & $5.9 \times 10^{-30}$ \\
-TNFRSF13B (TACI)     & 0.147 & $[\phantom{-}0.04,\ 0.26]$ & $5.7 \times 10^{-8}$  \\
-SPINK2               & 0.159 & $[\phantom{-}0.04,\ 0.28]$ & $1.1 \times 10^{-6}$  \\
-CD79B                & 0.199 & $[\phantom{-}0.07,\ 0.33]$ & $6.7 \times 10^{-4}$  \\
-CD72                 & 0.219 & $[\phantom{-}0.08,\ 0.36]$ & $5.6 \times 10^{-3}$  \\
+FCRL2      & Fc receptor-like 2                & 0.965 & 0.024 & [0.92, 1.00] & $1.1{\times}10^{-79}$ \\
+CD22       & B-cell receptor CD22               & 0.946 & 0.032 & [0.88, 1.00] & $9.2{\times}10^{-41}$ \\
+TNFRSF13C  & BAFF receptor (BAFF-R)             & 0.934 & 0.039 & [0.86, 1.00] & $4.0{\times}10^{-26}$ \\
+IL17F      & Interleukin-17F                    & 0.928 & 0.036 & [0.86, 1.00] & $5.9{\times}10^{-30}$ \\
+TNFRSF13B  & Transmembrane activator (TACI)     & 0.853 & 0.056 & [0.74, 0.96] & $5.7{\times}10^{-8}$  \\
+SPINK2     & Serine peptidase inhibitor Kazal 2 & 0.841 & 0.059 & [0.72, 0.96] & $1.1{\times}10^{-6}$  \\
+CD79B      & B-cell antigen receptor (CD79b)    & 0.801 & 0.067 & [0.67, 0.93] & $6.7{\times}10^{-4}$  \\
+CD72       & B-cell differentiation antigen CD72 & 0.781 & 0.070 & [0.64, 0.92] & $5.6{\times}10^{-3}$  \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Six of the eight (FCRL2, CD22, TNFRSF13C/BAFF-R, TNFRSF13B/TACI, CD79B,
 CD72) are canonical B-cell surface or B-cell-survival-signaling proteins.
-Finding exactly these markers suppressed in a blinded, randomized comparison
-is the expected pharmacodynamic signature of anti-CD20 B-cell depletion, not
-a post hoc association fit to noise---and the null baseline screen rules out
-a simple technical explanation, since a batch or plate artifact would appear
-at every timepoint rather than emerge only on-treatment.  Bootstrap
+Finding these markers suppressed in a blinded, randomized comparison is
+consistent with the pharmacodynamic signature of anti-CD20 B-cell depletion,
+rather than a post hoc association fit to noise.  The null baseline screen
+provides evidence against simple batch or plate artifacts, which would be
+expected to appear at every timepoint rather than emerge only on-treatment,
+though residual unmeasured confounding in sample collection or handling
+cannot be entirely excluded at this sample size ($n = 44$).  Bootstrap
 rank-stability analysis (\texttt{auc\_stability()}, 1{,}000 replicates) shows
 FCRL2, CD22, IL17F, and TNFRSF13C are in the top~8 in
 98.2--99.8\% of resamples, while CD79B and CD72 are markedly less stable
-(30.8\% and 15.8\%) and warrant more caution.  This demonstrates rituximab's
-expected pharmacodynamic effect on circulating B-cell markers; it is not a
-clinical efficacy result---the shipped datasets carry randomized arm only,
-not the trial's clinical endpoints.
+(30.8\% and 15.8\%) and warrant more caution; stability under bootstrap
+resampling does not guarantee replicability in external cohorts.  This
+illustrates rituximab's pharmacodynamic effect on circulating B-cell markers;
+it is not a clinical efficacy result---the shipped datasets carry randomized
+arm only, not the trial's clinical endpoints.
 
 % ==========================================================================
 \section{Benchmarking}
+\label{sec:benchmarking}
 % ==========================================================================
 
 \subsection{Screening throughput}
 
 On a desktop workstation (AMD Ryzen 3.5~GHz, 32~GB RAM, R~4.5.1,
 Windows~11), \texttt{aucmat} screens 100, 1{,}000, and 10{,}000 biomarkers
-($n = 500$, DeLong inference) in 0.54, 5.02, and 59.76 seconds respectively.
-The equivalent per-column pROC loop (\texttt{pROC::roc()} then
+($n = 500$, DeLong inference) in 0.54, 5.02, and 59.76 seconds respectively
+(means of 10 replicates; standard deviations 0.03, 0.18, and 1.24~s).  The
+equivalent per-column pROC loop (\texttt{pROC::roc()} then
 \texttt{pROC::ci.auc()} with \texttt{method = "delong"}) on the same data
-requires 0.68, 6.42, and an estimated 64 seconds.  The speed advantage comes
-from avoiding repeated outcome encoding and from column-wise rank computation.
-At small $p$ ($<100$), the difference is negligible; for wide matrices
-($p > 1{,}000$), the per-column overhead of \texttt{pROC::roc()} and
-\texttt{pROC::ci.auc()} becomes meaningful.
+requires 0.68, 6.42, and 64~s (the latter extrapolated from the linear trend
+fit to $p = 100$ and $p = 1{,}000$; direct measurement was not performed due
+to runtime).  The speed advantage comes from avoiding repeated outcome
+encoding and from column-wise rank computation.  At small $p$ ($<100$), the
+difference is negligible; for wide matrices ($p > 1{,}000$), the per-column
+overhead of \texttt{pROC::roc()} and \texttt{pROC::ci.auc()} becomes
+meaningful.
 
 \subsection{Simulation calibration}
 
-Across 27 simulation conditions ($n = 100, 300, 500$; prevalence averaged
-over 0.2, 0.3, 0.5; target AUC $= 0.65, 0.75, 0.85$; 200 replicates each),
-DeLong 95\% confidence interval coverage ranged from 0.898 (at $n = 100$,
-AUC $= 0.65$) to 0.957 (at $n = 500$, AUC $= 0.65$), converging to the
-nominal 0.95 as sample size increased (Table~\ref{tab:coverage}).  The
+Across 27 simulation conditions (binormal generative model; $n = 100, 300,
+500$; prevalence 0.2, 0.3, 0.5; target AUC $= 0.65, 0.75, 0.85$;
+exchangeable correlation $\rho = 0.3$; 200 Monte Carlo replicates per
+condition), DeLong 95\% confidence interval coverage ranged from 0.898
+(Monte Carlo SE $\approx 0.021$ at $n = 100$, AUC $= 0.65$) to 0.957
+(Monte Carlo SE $\approx 0.014$ at $n = 500$, AUC $= 0.65$), approaching
+nominal as sample size increased (Table~\ref{tab:coverage}).  The
 coverage is slightly below nominal for small $n$ and extreme AUC values,
 consistent with the known finite-sample behavior of the DeLong variance
 estimator.

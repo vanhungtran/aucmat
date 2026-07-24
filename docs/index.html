@@ -32,7 +32,7 @@
 
     <a class="navbar-brand me-2" href="index.html">aucmat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,8 +56,8 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
-<li class="nav-item"><a class="nav-link" href="https://vanhungtran.github.io/aucmat/manuscript/manuscript.tex" aria-label="Manuscript"><span class="fa fa-file-pdf"></span> Manuscript</a></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/vanhungtran/aucmat/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
+<li class="nav-item"><a class="nav-link" href="https://vanhungtran.github.io/aucmat/manuscript/manuscript.tex" aria-label="LaTeX manuscript"><span class="fa fa-file-pdf"></span> Manuscript</a></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/vanhungtran/aucmat/"><span class="fa fa-github"></span></a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-lightswitch" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Light switch"><span class="fa fa-sun"></span></button>
   <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown-lightswitch">
@@ -444,9 +444,60 @@
 </table>
 </div>
 <div class="section level3">
+<h3 id="why-direction-matters-auc--05">Why Direction Matters: AUC &lt; 0.5<a class="anchor" aria-label="anchor" href="#why-direction-matters-auc--05"></a>
+</h3>
+<p><strong>aucmat never silently reverses a biomarker.</strong> Most packages force every reported AUC above 0.5 by computing <code>max(AUC, 1-AUC)</code>. That hides whether the biomarker is <em>elevated</em> or <em>depleted</em> in the positive class — a distinction that matters for biological interpretation.</p>
+<p>Instead, every result has three linked columns:</p>
+<table class="table">
+<colgroup>
+<col width="30%">
+<col width="34%">
+<col width="34%">
+</colgroup>
+<thead><tr>
+<th>Column</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>auc_raw</code></td>
+<td>Actual AUC on the observed scale</td>
+<td>0.15 (strongly depleted) or 0.85 (strongly elevated)</td>
+</tr>
+<tr>
+<td><code>auc_strength</code></td>
+<td>
+<code>0.5 + \|auc_raw - 0.5\|</code> — discrimination strength ignoring direction</td>
+<td>0.85 for both of the above</td>
+</tr>
+<tr>
+<td><code>effect_direction</code></td>
+<td>
+<code>higher_in_positive</code> or <code>lower_in_positive</code>
+</td>
+<td>distinguishes the two</td>
+</tr>
+</tbody>
+</table>
+<p><strong>An AUC of 0.15 and an AUC of 0.85 have identical <code>auc_strength</code> (0.85).</strong> They differ only in which class has the higher values. A tumour suppressor gene (<code>AUC = 0.15</code>) discriminates just as powerfully as an oncogene (<code>AUC = 0.85</code>) — and a real-world example is rituximab therapy, where B-cell markers (<code>FCRL2</code>, <code>CD22</code>, <code>TNFRSF13C</code>, <code>CD79B</code>) all fall below 0.5 after treatment, reflecting their depletion rather than elevation.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Biomarkers that are LOWER in the positive class (AUC &lt; 0.5)</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span> <span class="op">&lt;</span> <span class="fl">0.5</span> <span class="op">&amp;</span> <span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">q_value</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="op">]</span></span>
+<span></span>
+<span><span class="co"># Biomarkers that are HIGHER in the positive class (AUC &gt; 0.5)</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span> <span class="op">&gt;</span> <span class="fl">0.5</span> <span class="op">&amp;</span> <span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">q_value</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="op">]</span></span>
+<span></span>
+<span><span class="co"># Rank by discrimination strength regardless of direction</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_strength</span><span class="op">)</span>, <span class="op">]</span></span>
+<span></span>
+<span><span class="co"># If you truly need traditional AUC (always ≥ 0.5):</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_traditional</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmax</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span>, <span class="fl">1</span> <span class="op">-</span> <span class="va">fit</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
 <h3 id="s3-methods">S3 Methods<a class="anchor" aria-label="anchor" href="#s3-methods"></a>
 </h3>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>               <span class="co"># compact top-N display</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>             <span class="co"># class counts, statuses, missingness, multiplicity</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>       <span class="co"># raw results table</span></span>
@@ -465,7 +516,7 @@
 <a class="anchor" aria-label="anchor" href="#id_21-rank-plot--plot_auc_rank"></a>
 </h3>
 <p>Ordered discrimination strengths with DeLong CI error bars. Colour indicates effect direction (blue = higher in positives, red = lower).</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_auc_rank.html">plot_auc_rank</a></span><span class="op">(</span><span class="va">fit</span>, n_label <span class="op">=</span> <span class="fl">20</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="reference/figures/README-rank.png" alt="Rank plot"><div class="figcaption">Rank plot</div>
@@ -477,7 +528,7 @@
 <a class="anchor" aria-label="anchor" href="#id_22-volcano-plot--plot_auc_volcano"></a>
 </h3>
 <p>Effect magnitude (|AUC − 0.5|) against statistical evidence (−log₁₀ q). Biomarkers with q &lt; cutoff are highlighted in red.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_auc_volcano.html">plot_auc_volcano</a></span><span class="op">(</span><span class="va">fit</span>, n_label <span class="op">=</span> <span class="fl">20</span>, q_cutoff <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="reference/figures/README-volcano.png" alt="Volcano plot"><div class="figcaption">Volcano plot</div>
@@ -489,7 +540,7 @@
 <a class="anchor" aria-label="anchor" href="#id_23-forest-plot--plot_auc_forest"></a>
 </h3>
 <p>Point estimates with confidence intervals for selected biomarkers.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_auc_forest.html">plot_auc_forest</a></span><span class="op">(</span><span class="va">fit</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span>                          <span class="co"># top 8 by auc_strength</span></span>
 <span><span class="fu"><a href="reference/plot_auc_forest.html">plot_auc_forest</a></span><span class="op">(</span><span class="va">fit</span>, biomarkers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X1"</span>, <span class="st">"X2"</span><span class="op">)</span><span class="op">)</span>     <span class="co"># specific set</span></span></code></pre></div>
 <div class="float">
@@ -502,7 +553,7 @@
 <a class="anchor" aria-label="anchor" href="#id_24-roc-curves--plot_roc_top"></a>
 </h3>
 <p>Empirical ROC curves for deliberately selected biomarkers, with bootstrap CI ribbons shown by default.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_roc_top.html">plot_roc_top</a></span><span class="op">(</span><span class="va">fit</span>, X <span class="op">=</span> <span class="va">X</span>, y <span class="op">=</span> <span class="va">y</span><span class="op">)</span>                            <span class="co"># top 6, with CI ribbons</span></span>
 <span><span class="fu"><a href="reference/plot_roc_top.html">plot_roc_top</a></span><span class="op">(</span><span class="va">fit</span>, X <span class="op">=</span> <span class="va">X</span>, y <span class="op">=</span> <span class="va">y</span>, biomarkers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X1"</span>, <span class="st">"X2"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/plot_roc_top.html">plot_roc_top</a></span><span class="op">(</span><span class="va">fit</span>, X <span class="op">=</span> <span class="va">X</span>, y <span class="op">=</span> <span class="va">y</span>, add_ci <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>             <span class="co"># faster, no ribbons</span></span></code></pre></div>
@@ -516,7 +567,7 @@
 <a class="anchor" aria-label="anchor" href="#id_25-stability-plot--plot_auc_stability"></a>
 </h3>
 <p>Bootstrap rank distributions with median (point) and IQR (error bar).</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_auc_stability.html">plot_auc_stability</a></span><span class="op">(</span><span class="va">stab</span>, n_label <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="reference/figures/README-stability.png" alt="Stability plot"><div class="figcaption">Stability plot</div>
@@ -527,7 +578,7 @@
 <h3 id="id_26-precision-recall-curves--plot_auc_pr">2.6 Precision-Recall Curves — <code>plot_auc_pr()</code>
 <a class="anchor" aria-label="anchor" href="#id_26-precision-recall-curves--plot_auc_pr"></a>
 </h3>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_auc_pr.html">plot_auc_pr</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, biomarkers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
 <img src="reference/figures/README-pr.png" alt="Precision-Recall curves"><div class="figcaption">Precision-Recall curves</div>
@@ -612,7 +663,7 @@
 </tbody>
 </table>
 <p>With <code>alternative = "two.sided"</code> (default), <code>"greater"</code>, or <code>"less"</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Two-sided superiority (default)</span></span>
 <span><span class="fu"><a href="reference/compare_auc.html">compare_auc</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>, reference <span class="op">=</span> <span class="st">"X1"</span><span class="op">)</span></span>
 <span></span>
@@ -634,7 +685,7 @@
 <a class="anchor" aria-label="anchor" href="#visualizing-comparisons--plot"></a>
 </h3>
 <p><code><a href="reference/compare_auc.html">compare_auc()</a></code>’s result has its own <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/compare_auc.html">compare_auc</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>, reference <span class="op">=</span> <span class="st">"X1"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">)</span></span></code></pre></div>
 <div class="float">
@@ -645,7 +696,7 @@
 <div class="section level3">
 <h3 id="multiplicity-adjustment">Multiplicity Adjustment<a class="anchor" aria-label="anchor" href="#multiplicity-adjustment"></a>
 </h3>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/compare_auc.html">compare_auc</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>, top_n <span class="op">=</span> <span class="fl">5</span>, adjust <span class="op">=</span> <span class="st">"BH"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/compare_auc.html">compare_auc</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>, reference <span class="op">=</span> <span class="st">"X1"</span>, adjust <span class="op">=</span> <span class="st">"holm"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/compare_auc.html">compare_auc</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>, biomarkers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X1"</span>,<span class="st">"X2"</span>,<span class="st">"X3"</span><span class="op">)</span>, adjust <span class="op">=</span> <span class="st">"bonferroni"</span><span class="op">)</span></span></code></pre></div>
@@ -657,7 +708,7 @@
 <a class="anchor" aria-label="anchor" href="#id_4-global-test-compare_auc_global"></a>
 </h2>
 <p>Tests H₀: AUC₁ = AUC₂ = … = AUCₚ on a common subject set using the joint DeLong covariance matrix and a Wald statistic.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">global</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/compare_auc_global.html">compare_auc_global</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span><span class="op">)</span>              <span class="co"># all biomarkers</span></span>
 <span><span class="va">global</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/compare_auc_global.html">compare_auc_global</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">X</span>, <span class="va">y</span>,</span>
 <span>  biomarkers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span><span class="op">)</span><span class="op">)</span>                   <span class="co"># selected set</span></span>
@@ -671,7 +722,7 @@
 <a class="anchor" aria-label="anchor" href="#id_5-rank-stability-auc_stability"></a>
 </h2>
 <p>Quantifies how much bootstrap-determined ranks change under sampling variability. Resamples positive and negative subjects separately with replacement.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stab</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/auc_stability.html">auc_stability</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, times <span class="op">=</span> <span class="fl">1000</span>, top_k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">25</span>, <span class="fl">50</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">stab</span><span class="op">)</span>              <span class="co"># median rank, Q25/Q75, top-1 frequency, mean/SD AUC</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">stab</span><span class="op">$</span><span class="va">rank_summary</span><span class="op">)</span>  <span class="co"># full rank-distribution summary</span></span>
@@ -684,7 +735,7 @@
 </h2>
 <p>Standard AUC assumes continuous data following a shifted normal distribution per class. This breaks on zero-inflated data (scRNA-seq, microbiome, detection-limited assays) where 60%+ of values are exactly zero. Under the standard model, zeros come from the tail of N(0,1) below 0 — biologically implausible. The Hurdle-AUC models zeros and expression magnitudes as <strong>separate biological processes</strong>:</p>
 <p><strong>Stage 1</strong> — Zero or expressed? P(X=0 | class) via logistic regression.<br><strong>Stage 2</strong> — If expressed, at what level? Standard AUC on nonzero values only.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># scRNA-seq: 62% zeros in controls, 25% in cases</span></span>
 <span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulate_hurdle_auc.html">simulate_hurdle_auc</a></span><span class="op">(</span></span>
 <span>  n <span class="op">=</span> <span class="fl">500</span>, prevalence <span class="op">=</span> <span class="fl">0.3</span>,</span>
@@ -799,7 +850,7 @@
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Select top biomarkers by cross-validated AUC, then combine them</span></span>
 <span><span class="va">cv</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/cv_aucmat.html">cv_aucmat</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, n_folds <span class="op">=</span> <span class="fl">5</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span>
 <span><span class="va">top</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">cv</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">biomarker</span>, <span class="fl">4</span><span class="op">)</span></span>
@@ -820,7 +871,7 @@
 <h3 id="id_72-honest-nested-cross-validation">7.2 Honest, nested cross-validation<a class="anchor" aria-label="anchor" href="#id_72-honest-nested-cross-validation"></a>
 </h3>
 <p><code>auc_cv</code> is computed by re-deriving <em>everything</em> that looks at the outcome — penalty selection for the penalized methods, and centering/scaling for every method — from each fold’s training portion alone. Nothing about the held-out fold, including its contribution to preprocessing statistics, ever leaks into the model evaluated on it. <code>auc_train</code> (in-sample) is still reported alongside it so you can see the optimism gap directly:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">panel_ridge</span><span class="op">)</span></span>
 <span><span class="co">#&gt; AUC (training): 0.882</span></span>
 <span><span class="co">#&gt; AUC (CV):       0.876</span></span>
@@ -829,7 +880,7 @@
 <div class="section level3">
 <h3 id="id_73-visualizing-the-panel">7.3 Visualizing the panel<a class="anchor" aria-label="anchor" href="#id_73-visualizing-the-panel"></a>
 </h3>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_roc_panel.html">plot_roc_panel</a></span><span class="op">(</span><span class="va">panel_ridge</span>, <span class="va">X</span>, <span class="va">y</span><span class="op">)</span>                       <span class="co"># panel vs. top 3 components, with CI ribbons</span></span>
 <span><span class="fu"><a href="reference/plot_roc_panel.html">plot_roc_panel</a></span><span class="op">(</span><span class="va">panel_ridge</span>, <span class="va">X</span>, <span class="va">y</span>, biomarkers <span class="op">=</span> <span class="va">top</span><span class="op">)</span>      <span class="co"># panel vs. a specific set</span></span>
 <span><span class="fu"><a href="reference/plot_roc_panel.html">plot_roc_panel</a></span><span class="op">(</span><span class="va">panel_ridge</span>, <span class="va">X</span>, <span class="va">y</span>, add_ci <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>        <span class="co"># faster, no ribbons</span></span></code></pre></div>
@@ -841,14 +892,14 @@
 <div class="section level3">
 <h3 id="id_74-does-combining-actually-help">7.4 Does combining actually help?<a class="anchor" aria-label="anchor" href="#id_74-does-combining-actually-help"></a>
 </h3>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/compare_panel_auc.html">compare_panel_auc</a></span><span class="op">(</span><span class="va">panel_ridge</span>, <span class="va">X</span>, <span class="va">y</span><span class="op">)</span></span></code></pre></div>
 <p>Reuses the same DeLong/bootstrap paired-comparison engine as <code><a href="reference/compare_auc.html">compare_auc()</a></code> to test the panel’s honest CV score against each individual biomarker on the same subjects — a confidence interval and p-value for “did combining help”, not just two point estimates side by side. It is common (and expected) for the panel to beat weak biomarkers convincingly while barely edging out the single strongest one.</p>
 </div>
 <div class="section level3">
 <h3 id="id_75-predicting-on-new-subjects">7.5 Predicting on new subjects<a class="anchor" aria-label="anchor" href="#id_75-predicting-on-new-subjects"></a>
 </h3>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panel</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_auc_panel.html">fit_auc_panel</a></span><span class="op">(</span><span class="va">X_train</span><span class="op">[</span>, <span class="va">top</span><span class="op">]</span>, <span class="va">y_train</span>, method <span class="op">=</span> <span class="st">"ridge"</span>, n_folds <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">panel</span>, <span class="va">X_test</span><span class="op">[</span>, <span class="va">top</span><span class="op">]</span><span class="op">)</span>   <span class="co"># panel scores for new subjects</span></span></code></pre></div>
 <p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> reuses the centering/scaling stored from the training fit, so new data does not need to be standardized by hand.</p>
@@ -936,7 +987,7 @@
 <h3 id="id_82-simulate_auc_matrix--recommended-general-purpose-simulator">8.2 <code>simulate_auc_matrix()</code> — Recommended General-Purpose Simulator<a class="anchor" aria-label="anchor" href="#id_82-simulate_auc_matrix--recommended-general-purpose-simulator"></a>
 </h3>
 <p>Draws biomarkers class-conditionally: X|Y=0 ~ MVN(μ₀, R), X|Y=1 ~ MVN(μ₁, R). The outcome Y is fixed <strong>before</strong> any biomarker is drawn — supplied outcomes keep their exact values and row order; generated outcomes get exact class counts by default.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Exchangeable: all off-diagonal entries equal</span></span>
 <span><span class="va">sim_ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulate_auc_matrix.html">simulate_auc_matrix</a></span><span class="op">(</span></span>
 <span>  n <span class="op">=</span> <span class="fl">500</span>, prevalence <span class="op">=</span> <span class="fl">0.3</span>,</span>
@@ -1019,7 +1070,7 @@
 <h3 id="id_83-validate_simulation--calibration-check">8.3 <code>validate_simulation()</code> — Calibration Check<a class="anchor" aria-label="anchor" href="#id_83-validate_simulation--calibration-check"></a>
 </h3>
 <p>Repeats a <code><a href="reference/simulate_auc_matrix.html">simulate_auc_matrix()</a></code> specification across many independent draws and reports bias, RMSE, Monte Carlo standard error, and target-interval hit rates for both AUCs and pairwise correlations. A single draw is never evidence that a simulator is calibrated.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">val</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/validate_simulation.html">validate_simulation</a></span><span class="op">(</span></span>
 <span>  n <span class="op">=</span> <span class="fl">300</span>, prevalence <span class="op">=</span> <span class="fl">0.3</span>,</span>
 <span>  target_aucs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.85</span>, <span class="fl">0.75</span>, <span class="fl">0.65</span><span class="op">)</span>,</span>
@@ -1034,7 +1085,7 @@
 <div class="section level3">
 <h3 id="id_84-other-simulators">8.4 Other Simulators<a class="anchor" aria-label="anchor" href="#id_84-other-simulators"></a>
 </h3>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Latent probit: independent AUC + correlation (numerical calibration)</span></span>
 <span><span class="fu"><a href="reference/generate_data_probit.html">generate_data_probit</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">500</span>, target_aucs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.8</span>, <span class="fl">0.7</span><span class="op">)</span>,</span>
 <span>  corr_matrix <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">3</span><span class="op">)</span>, prevalence <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span>
@@ -1090,7 +1141,7 @@ Positive class:  X | Y=1  ~  N(μ₁, σ²)</code></pre>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/aucmat.html">aucmat</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, na_action <span class="op">=</span> <span class="st">"featurewise"</span><span class="op">)</span></span></code></pre></div>
 <p>Missing-outcome observations are always removed. Imputation should be done <strong>before</strong> calling <code><a href="reference/aucmat.html">aucmat()</a></code> — the package no longer performs internal imputation.</p>
 <hr>
@@ -1099,7 +1150,7 @@ Positive class:  X | Y=1  ~  N(μ₁, σ²)</code></pre>
 <h2 id="id_10-reproducibility">10. Reproducibility<a class="anchor" aria-label="anchor" href="#id_10-reproducibility"></a>
 </h2>
 <p>All functions with randomness accept a <code>seed</code> argument. With an explicit seed, the global <code>.Random.seed</code> is restored on exit (present or absent), even on error:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit1</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/aucmat.html">aucmat</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, ci <span class="op">=</span> <span class="st">"bootstrap"</span>, boot_n <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">123</span><span class="op">)</span></span>
 <span><span class="va">fit2</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/aucmat.html">aucmat</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">y</span>, ci <span class="op">=</span> <span class="st">"bootstrap"</span>, boot_n <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">123</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">fit1</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span>, <span class="va">fit2</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">auc_raw</span><span class="op">)</span>  <span class="co"># TRUE</span></span></code></pre></div>
@@ -1493,7 +1544,7 @@ Positive class:  X | Y=1  ~  N(μ₁, σ²)</code></pre>
 <div class="section level2">
 <h2 id="id_12-documentation--help">12. Documentation &amp; Help<a class="anchor" aria-label="anchor" href="#id_12-documentation--help"></a>
 </h2>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Package-level help</span></span>
 <span><span class="op">?</span><span class="va">aucmat</span></span>
 <span></span>
@@ -1539,7 +1590,7 @@ Positive class:  X | Y=1  ~  N(μ₁, σ²)</code></pre>
 <p><strong>Background</strong></p>
 <ul>
 <li>
-<a href="https://vanhungtran.github.io/aucmat/articles/aucmat-manuscript.html">aucmat: Matrix-First ROC Analysis</a> — the methods paper: statistical foundations, benchmarking, and comparison with the wider R ecosystem</li>
+<a href="https://vanhungtran.github.io/aucmat/articles/aucmat-manuscript.html">aucmat: ROC Analysis for High-Dimensional Biomarker Matrices</a> — the methods paper: statistical foundations, benchmarking, and comparison with the wider R ecosystem</li>
 </ul>
 </div>
 <div class="section level2">
@@ -1550,14 +1601,19 @@ Positive class:  X | Y=1  ~  N(μ₁, σ²)</code></pre>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<div class="sourceCode" id="cb30"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="co">@software{tran_aucmat,</span></span>
-<span id="cb30-2"><a href="#cb30-2" tabindex="-1"></a><span class="co">  author  = {Lucas VH Huynh-Tran},</span></span>
-<span id="cb30-3"><a href="#cb30-3" tabindex="-1"></a><span class="co">  title   = {aucmat: Scalable and Statistically Principled ROC Analysis</span></span>
-<span id="cb30-4"><a href="#cb30-4" tabindex="-1"></a><span class="co">             for High-Dimensional Biomarker Matrices},</span></span>
-<span id="cb30-5"><a href="#cb30-5" tabindex="-1"></a><span class="co">  year    = {2026},</span></span>
-<span id="cb30-6"><a href="#cb30-6" tabindex="-1"></a><span class="co">  version = {0.1.0},</span></span>
-<span id="cb30-7"><a href="#cb30-7" tabindex="-1"></a><span class="co">  url     = {https://github.com/vanhungtran/aucmat}</span></span>
-<span id="cb30-8"><a href="#cb30-8" tabindex="-1"></a><span class="co">}</span></span></code></pre></div>
+<p>If you use aucmat in your research, please cite:</p>
+<blockquote>
+<p>Lucas VH Huynh-Tran. (2026). <em>vanhungtran/aucmat: aucmat v.0.1.0</em> (Version aucmat) [Computer software]. Zenodo. <a href="https://doi.org/10.5281/zenodo.21532413" class="external-link uri">https://doi.org/10.5281/zenodo.21532413</a></p>
+</blockquote>
+<div class="sourceCode" id="cb31"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb31-1"><a href="#cb31-1" tabindex="-1"></a><span class="co">@software{tran_aucmat_2026,</span></span>
+<span id="cb31-2"><a href="#cb31-2" tabindex="-1"></a><span class="co">  author    = {Lucas VH Huynh-Tran},</span></span>
+<span id="cb31-3"><a href="#cb31-3" tabindex="-1"></a><span class="co">  title     = {{vanhungtran/aucmat: aucmat v.0.1.0}},</span></span>
+<span id="cb31-4"><a href="#cb31-4" tabindex="-1"></a><span class="co">  year      = {2026},</span></span>
+<span id="cb31-5"><a href="#cb31-5" tabindex="-1"></a><span class="co">  version   = {aucmat},</span></span>
+<span id="cb31-6"><a href="#cb31-6" tabindex="-1"></a><span class="co">  publisher = {Zenodo},</span></span>
+<span id="cb31-7"><a href="#cb31-7" tabindex="-1"></a><span class="co">  doi       = {10.5281/zenodo.21532413},</span></span>
+<span id="cb31-8"><a href="#cb31-8" tabindex="-1"></a><span class="co">  url       = {https://doi.org/10.5281/zenodo.21532413}</span></span>
+<span id="cb31-9"><a href="#cb31-9" tabindex="-1"></a><span class="co">}</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="license">License<a class="anchor" aria-label="anchor" href="#license"></a>

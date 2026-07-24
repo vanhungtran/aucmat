@@ -36,11 +36,14 @@ summary.aucmat_screen <- function(object, ...) {
 
   cat("aucmat screening summary\n")
   cat("========================\n")
-  cat("Total samples:      ", ss$n_total, "\n")
-  cat("Usable samples:     ", ss$n_used, "\n")
-  cat("Excluded (NA y):    ", ss$n_excluded, "\n")
-  cat("Positive class:     ", ss$positive_class, " (n = ", ss$n_positive, ")\n", sep = "")
-  cat("Negative class:     ", ss$negative_class, " (n = ", ss$n_negative, ")\n", sep = "")
+  cat("Original samples:          ", ss$n_original, "\n")
+  cat("Excluded (missing y):      ", ss$n_excluded_missing_y, "\n")
+  cat("Excluded (complete-case):  ", ss$n_excluded_complete, "\n")
+  cat("Analysis samples:          ", ss$n_analysis, "\n")
+  cat("Positive class:            ", ss$positive_class,
+      " (n = ", ss$n_positive, ")\n", sep = "")
+  cat("Negative class:            ", ss$negative_class,
+      " (n = ", ss$n_negative, ")\n", sep = "")
   cat("\n")
 
   cat("Biomarkers screened:", nrow(res), "\n")

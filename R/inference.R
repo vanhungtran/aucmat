@@ -124,10 +124,23 @@
   for (j in which(ok)) {
     x <- X[, results$biomarker[j]]
 
+    # Feature-specific missingness mask: subset before inference
+    # to avoid passing NAs into DeLong / bootstrap variance calculations
+    feat_use <- !is.na(x)
+    f_pos    <- pos & feat_use
+    f_neg    <- neg & feat_use
+
+    if (sum(f_pos) < 2L || sum(f_neg) < 2L) {
+      results$status[j] <- "inference_failed"
+      next
+    }
+
+    x_clean <- x[feat_use]
+
     if (ci == "delong") {
-      se_val <- unname(.delong_variance(x, pos, neg)["std_error"])
+      se_val <- unname(.delong_variance(x_clean, f_pos[feat_use], f_neg[feat_use])["std_error"])
     } else if (ci == "bootstrap") {
-      se_val <- unname(.bootstrap_auc_se(x, pos, neg, boot_n = boot_n)["std_error"])
+      se_val <- unname(.bootstrap_auc_se(x_clean, f_pos[feat_use], f_neg[feat_use], boot_n = boot_n)["std_error"])
     } else {
       next  # "none"
     }
@@ -142,16 +155,20 @@
     results$std_error[j] <- se_val
 
     if (alternative == "two.sided") {
-      results$conf_low[j]  <- auc_raw - z_two * se_val
-      results$conf_high[j] <- auc_raw + z_two * se_val
+      ci_lo <- auc_raw - z_two * se_val
+      ci_hi <- auc_raw + z_two * se_val
+      results$conf_low[j]  <- pmax(ci_lo, 0)
+      results$conf_high[j] <- pmin(ci_hi, 1)
       results$p_value[j]   <- 2 * stats::pnorm(abs(z_stat), lower.tail = FALSE)
     } else if (alternative == "greater") {
-      results$conf_low[j]  <- auc_raw - z_one * se_val
+      ci_lo <- auc_raw - z_one * se_val
+      results$conf_low[j]  <- pmax(ci_lo, 0)
       results$conf_high[j] <- 1
       results$p_value[j]   <- stats::pnorm(z_stat, lower.tail = FALSE)
     } else {  # "less"
+      ci_hi <- auc_raw + z_one * se_val
       results$conf_low[j]  <- 0
-      results$conf_high[j] <- auc_raw + z_one * se_val
+      results$conf_high[j] <- pmin(ci_hi, 1)
       results$p_value[j]   <- stats::pnorm(z_stat, lower.tail = TRUE)
     }
   }

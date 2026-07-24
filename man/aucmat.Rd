@@ -32,7 +32,9 @@ or factor with ambiguous ordering.  Ignored for logical and numeric
 \code{0/1} outcomes.}
 
 \item{ci}{Confidence interval method: \code{"delong"} (default),
-\code{"bootstrap"}, or \code{"none"}.}
+\code{"bootstrap"}, or \code{"none"}.  Note: \code{"none"} disables all inference
+(standard errors, confidence intervals, and p-values), so multiplicity
+adjustment will produce \code{NA} q-values.}
 
 \item{conf_level}{Confidence level in (0, 1).  Default 0.95.}
 
