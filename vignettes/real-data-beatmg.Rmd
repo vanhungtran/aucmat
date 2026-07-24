@@ -146,12 +146,19 @@ hits[order(hits$auc_raw), c("biomarker", "auc_raw", "conf_low", "conf_high", "q_
 ```
 
 Eight proteins are significant at on-treatment, all with `auc_raw < 0.5` --
-systematically *lower* under rituximab. Six of the eight (`FCRL2`, `CD22`,
-`TNFRSF13C`/BAFF-R, `TNFRSF13B`/TACI, `CD79B`, `CD72`) are canonical B-cell
-surface or B-cell-survival-signaling proteins. Finding exactly these
-suppressed in a blinded, randomized comparison is the textbook
-pharmacodynamic signature of anti-CD20 B-cell depletion -- not an
-after-the-fact story fit to noise.
+systematically *lower* under rituximab. **aucmat never silently reverses a
+biomarker:** unlike most packages that force every AUC above 0.5 via
+`max(AUC, 1-AUC)`, it preserves the true `auc_raw` and provides
+`auc_strength` (0.5 + |auc_raw - 0.5|, always ≥ 0.5) for ranking alongside
+`effect_direction` for biological interpretation. An AUC of 0.15 and 0.85
+have identical `auc_strength` — both are maximally discriminative, just
+in opposite directions.
+
+Here, six of the eight hits (`FCRL2`, `CD22`, `TNFRSF13C`/BAFF-R,
+`TNFRSF13B`/TACI, `CD79B`, `CD72`) are canonical B-cell surface or
+B-cell-survival-signaling proteins. Finding exactly these suppressed in a
+blinded, randomized comparison is the textbook pharmacodynamic signature of
+anti-CD20 B-cell depletion -- not an after-the-fact story fit to noise.
 
 Cross-checking against bootstrap CI (small per-arm n here, ~21-23, is below
 where DeLong's asymptotic coverage is fully reliable):

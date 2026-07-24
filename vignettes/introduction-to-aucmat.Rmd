@@ -348,6 +348,45 @@ summary(fit)
 | `status` | `ok`, `constant`, `insufficient_positive`, etc. |
 | `warning` | `small_class_counts`, `high_missingness`, etc. |
 
+### Why Direction Matters: AUC < 0.5
+
+**aucmat never silently reverses a biomarker.** Most packages force every
+reported AUC above 0.5 by computing `max(AUC, 1-AUC)`. That hides whether
+the biomarker is *elevated* or *depleted* in the positive class — a
+distinction that matters for biological interpretation.
+
+Every result row has three linked columns: `auc_raw`, `auc_strength`, and
+`effect_direction`.
+
+| Column | Meaning | Example |
+|--------|---------|---------|
+| `auc_raw` | Actual AUC on the observed scale | 0.15 (strongly depleted) or 0.85 (strongly elevated) |
+| `auc_strength` | $0.5 + |\text{auc\_raw} - 0.5|$ — discrimination strength | 0.85 for both |
+| `effect_direction` | `higher_in_positive` or `lower_in_positive` | distinguishes the two |
+
+**An AUC of 0.15 and an AUC of 0.85 have identical `auc_strength` (0.85).**
+They differ only in which class has higher biomarker values. A tumour
+suppressor gene (`AUC = 0.15`) discriminates just as powerfully as an
+oncogene (`AUC = 0.85`). In the [Real-Data BeatMG
+vignette](real-data-beatmg.html), rituximab depletes B cells, so B-cell
+markers like `FCRL2`, `CD22`, `TNFRSF13C`, and `CD79B` all have
+`auc_raw < 0.5` after treatment — their depletion is the biological
+signal, not a nuisance to be flipped away.
+
+```{r auc_below_05}
+# Biomarkers that are LOWER in the positive class (AUC < 0.5)
+fit$results[fit$results$auc_raw < 0.5 & fit$results$q_value < 0.05, ]
+
+# Biomarkers that are HIGHER in the positive class (AUC > 0.5)
+fit$results[fit$results$auc_raw > 0.5 & fit$results$q_value < 0.05, ]
+
+# Rank by discrimination strength regardless of direction
+head(fit$results[order(-fit$results$auc_strength), ], 10)
+
+# If you truly need traditional AUC (always ge 0.5):
+fit$results$auc_traditional <- pmax(fit$results$auc_raw, 1 - fit$results$auc_raw)
+```
+
 ### Configuration Options
 
 ```{r screen_options}

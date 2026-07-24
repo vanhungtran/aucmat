@@ -70,6 +70,27 @@ summary(fit)
 head(as.data.frame(fit), 8)
 ```
 
+### Understanding Direction: AUC < 0.5
+
+aucmat reports three linked columns for every biomarker: `auc_raw` (the
+actual AUC, which may be < 0.5), `auc_strength` (always ≥ 0.5), and
+`effect_direction`. A biomarker with `auc_raw = 0.15` discriminates just
+as strongly as one with `auc_raw = 0.85` — both have `auc_strength = 0.85`
+and differ only in whether values are lower or higher in the positive
+class.
+
+```{r direction}
+# The simulation above created both positive and negative effect directions
+table(fit$results$effect_direction)
+
+# Biomarkers with AUC < 0.5 (lower in positives)
+fit$results[fit$results$auc_raw < 0.5,
+             c("biomarker", "auc_raw", "auc_strength", "effect_direction")]
+
+# If you need traditional AUC (always ge 0.5):
+fit$results$auc_ge_05 <- pmax(fit$results$auc_raw, 1 - fit$results$auc_raw)
+```
+
 ---
 
 ## 3. Hurdle-AUC for Zero-Inflated Biomarkers

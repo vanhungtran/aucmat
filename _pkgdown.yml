@@ -29,13 +29,18 @@ navbar:
     - news
     right:
     - search
-    - icon: fa-file-pdf
+    - manuscript
+    - github
+    - lightswitch
+  components:
+    manuscript:
+      icon: fa-file-pdf
       text: Manuscript
       href: https://vanhungtran.github.io/aucmat/manuscript/manuscript.tex
       aria-label: LaTeX manuscript
-    - icon: fa-github
+    github:
+      icon: fa-github
       href: https://github.com/vanhungtran/aucmat/
-    - lightswitch
 
 reference:
 - title: Matrix Screening

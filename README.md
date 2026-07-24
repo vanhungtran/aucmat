@@ -166,6 +166,42 @@ fit <- aucmat(X, y, retain_data = TRUE)                   # keep data for plotti
 | `status` | `ok`, `constant`, `insufficient_positive`, etc. |
 | `warning` | `small_class_counts`, `high_missingness`, etc. |
 
+### Why Direction Matters: AUC < 0.5
+
+**aucmat never silently reverses a biomarker.** Most packages force every
+reported AUC above 0.5 by computing `max(AUC, 1-AUC)`. That hides whether
+the biomarker is *elevated* or *depleted* in the positive class — a
+distinction that matters for biological interpretation.
+
+Instead, every result has three linked columns:
+
+| Column | Meaning | Example |
+|--------|---------|---------|
+| `auc_raw` | Actual AUC on the observed scale | 0.15 (strongly depleted) or 0.85 (strongly elevated) |
+| `auc_strength` | `0.5 + \|auc_raw - 0.5\|` — discrimination strength ignoring direction | 0.85 for both of the above |
+| `effect_direction` | `higher_in_positive` or `lower_in_positive` | distinguishes the two |
+
+**An AUC of 0.15 and an AUC of 0.85 have identical `auc_strength` (0.85).**
+They differ only in which class has the higher values. A tumour suppressor
+gene (`AUC = 0.15`) discriminates just as powerfully as an oncogene
+(`AUC = 0.85`) — and a real-world example is rituximab therapy, where B-cell
+markers (`FCRL2`, `CD22`, `TNFRSF13C`, `CD79B`) all fall below 0.5 after
+treatment, reflecting their depletion rather than elevation.
+
+```r
+# Biomarkers that are LOWER in the positive class (AUC < 0.5)
+fit$results[fit$results$auc_raw < 0.5 & fit$results$q_value < 0.05, ]
+
+# Biomarkers that are HIGHER in the positive class (AUC > 0.5)
+fit$results[fit$results$auc_raw > 0.5 & fit$results$q_value < 0.05, ]
+
+# Rank by discrimination strength regardless of direction
+fit$results[order(-fit$results$auc_strength), ]
+
+# If you truly need traditional AUC (always ≥ 0.5):
+fit$results$auc_traditional <- pmax(fit$results$auc_raw, 1 - fit$results$auc_raw)
+```
+
 ### S3 Methods
 
 ```r

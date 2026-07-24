@@ -1,11 +1,11 @@
 citHeader("To cite aucmat in publications use:")
 
 citEntry(
-  entry    = "software",
+  entry    = "Manual",
   title    = "vanhungtran/aucmat: aucmat v.0.1.0",
   author   = "Lucas VH Huynh-Tran",
   year     = "2026",
-  version  = "aucmat",
+  version  = "0.1.0",
   publisher = "Zenodo",
   doi      = "10.5281/zenodo.21532413",
   url      = "https://doi.org/10.5281/zenodo.21532413",
