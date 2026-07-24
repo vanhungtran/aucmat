@@ -12,7 +12,7 @@ template:
       </p>
 
 title: aucmat
-subtitle: Scalable ROC Analysis for High-Dimensional Biomarker Matrices
+subtitle: ROC Analysis for High-Dimensional Biomarker Matrices
 
 authors:
   Lucas VH Huynh-Tran:

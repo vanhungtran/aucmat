@@ -1,57 +1,109 @@
 ﻿% ===========================================================================
-%  aucmat: Matrix-First ROC Analysis
-%  Lucas VH Huynh-Tran
+%  aucmat: ROC Analysis for High-Dimensional Biomarker Matrices
+%  Lucas VH Huynh-Tran, CK-CARE, Davos Wolfgang, Switzerland
+%  lucas.tran@ck-care.ch
 %  July 2026
 % ===========================================================================
 
-\documentclass[11pt,a4paper]{article}
+\documentclass[11pt,a4paper,parskip=half]{scrartcl}
 
-% ---- Packages ----------------------------------------------------------
-\usepackage[margin=1in]{geometry}
+% ---- Typography & fonts -------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}                                      % Latin Modern
+\usepackage{microtype}                                    % protrusion, expansion
+\usepackage{setspace}
+\onehalfspacing
+
+% ---- Page layout --------------------------------------------------------
+\usepackage[margin=1in]{geometry}                         % standard 1-inch margins
+
+% ---- Core packages ------------------------------------------------------
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{bm}
 \usepackage{booktabs}
 \usepackage{graphicx}
-\usepackage{natbib}
-\usepackage{hyperref}
 \usepackage{xcolor}
+
+% ---- Colour palette -----------------------------------------------------
+\definecolor{accent}{HTML}{2B5C8A}                        % muted navy
+\definecolor{lightgray}{HTML}{F5F5F5}
+\definecolor{midgray}{HTML}{888888}
+
+% ---- KOMA-Script section headings ---------------------------------------
+\setkomafont{disposition}{\sffamily\bfseries\color{accent}}
+\setkomafont{section}{\Large}
+\setkomafont{subsection}{\large}
+\setkomafont{subsubsection}{\normalsize}
+\addtokomafont{section}{\color{accent}}
+\addtokomafont{subsection}{\color{accent!80!black}}
+\addtokomafont{subsubsection}{\color{accent!60!black}}
+
+% ---- Lists --------------------------------------------------------------
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=*}
+
+% ---- Captions (KOMA-Script native) --------------------------------------
+\setkomafont{caption}{\small\sffamily}
+\setkomafont{captionlabel}{\sffamily\bfseries\color{accent}}
+
+% ---- Code blocks --------------------------------------------------------
 \usepackage{fancyvrb}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-
-% ---- Hyperref setup ----------------------------------------------------
-\hypersetup{
-  colorlinks=true,
-  linkcolor=blue,
-  citecolor=blue,
-  urlcolor=blue
-}
-
-% ---- Code environment --------------------------------------------------
 \DefineVerbatimEnvironment{CodeBlock}{Verbatim}{
-  fontsize=\small,
+  fontsize=\footnotesize,
   frame=single,
   numbers=left,
-  numbersep=5pt,
-  xleftmargin=2em
+  numbersep=6pt,
+  xleftmargin=2em,
+  rulecolor=\color{midgray},
+  fillcolor=\color{lightgray}
 }
 
-% ---- Title / Authors ---------------------------------------------------
-\title{\textbf{aucmat: Matrix-First ROC Analysis\\[4pt]
-        \large Scalable ROC Analysis for High-Dimensional Biomarker Matrices}}
+% ---- Citations ----------------------------------------------------------
+\usepackage{natbib}
+\setcitestyle{round,semicolon,aysep={,},yysep={;}}
 
-\author{Van Hung (Huynh) Tran%
-  \thanks{Correspondence: \href{https://github.com/vanhungtran}{github.com/vanhungtran}}%
-  \\[4pt]
-  \small R package version 0.1.0 \quad DOI: \href{https://doi.org/10.5281/zenodo.21532413}{10.5281/zenodo.21532413}%
+% ---- Hyperlinks ---------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent!70!black,
+  urlcolor=accent
 }
 
-\date{July 24, 2026}
+% ---- Headers / footers (KOMA-Script scrlayer-scrpage) -------------------
+\usepackage[automark,headsepline=0.3pt:accent]{scrlayer-scrpage}
+\clearpairofpagestyles
+\ihead{\small\sffamily\color{midgray}\headmark}
+\chead{}
+\ohead{\small\sffamily\color{midgray}aucmat}
+\cfoot[\small\sffamily\color{midgray}\pagemark]{\small\sffamily\color{midgray}\pagemark}
+
+% ---- Title (KOMA-Script native) -----------------------------------------
+\setkomafont{title}{\LARGE\bfseries\color{accent}}
+\setkomafont{author}{\large}
+\setkomafont{date}{\small\color{midgray}}
+
+% ---- Title / Authors ----------------------------------------------------
+\title{aucmat: ROC Analysis for High-Dimensional Biomarker Matrices}
+
+\author{Lucas VH Huynh-Tran%
+  \thanks{CK-CARE, Davos Wolfgang, Switzerland.  Correspondence: \href{mailto:lucas.tran@ck-care.ch}{lucas.tran@ck-care.ch}}%
+}
+
+\date{%
+  \footnotesize\sffamily\color{midgray}
+  R package version 0.1.0 \quad$\bullet$\quad
+  DOI: \href{https://doi.org/10.5281/zenodo.21532413}{10.5281/zenodo.21532413}%
+  \\[2pt] July 24, 2026%
+}
 
 % ---- Document ----------------------------------------------------------
 \begin{document}
 
 \maketitle
+\thispagestyle{plain}
 
 \begin{abstract}
 \noindent
@@ -713,13 +765,13 @@ simulation backends.  The Sun \& Xu (2014) fast DeLong algorithm implemented
 in pROC since version~1.9 informs \texttt{aucmat}'s DeLong variance
 computation.
 
-We thank the KUHNE Foundation for financial support.
+We thank the K\"uhne Foundation for financial support.
 
 \subsection*{Software availability}
 
 \texttt{aucmat} is archived on Zenodo:
 \href{https://doi.org/10.5281/zenodo.21532413}{10.5281/zenodo.21532413}.
-To cite this software, please reference: Van Hung (Huynh) Tran. (2026).
+To cite this software, please reference: Lucas VH Huynh-Tran. (2026).
 \textit{vanhungtran/aucmat: aucmat v.0.1.0} (Version aucmat) [Computer
 software]. Zenodo. \url{https://doi.org/10.5281/zenodo.21532413}.
 
