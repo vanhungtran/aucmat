@@ -167,7 +167,8 @@ it to 0.965 without comment hides the mechanism; preserving the raw value
 makes the biology immediately interpretable.
 
 ```{r hits_table}
-# Table 1: Proteins significant at q < 0.05, with annotations
+# Table 1: Proteins significant at q < 0.05, with small-sample context
+# n = 44 (approx 21-23 per arm) -- SE and CI show estimate precision
 protein_annotations <- c(
   FCRL2      = "Fc receptor-like 2",
   CD22       = "B-cell receptor CD22",
@@ -180,16 +181,21 @@ protein_annotations <- c(
 )
 
 table1 <- hits[, c("biomarker", "auc_raw", "auc_strength",
+                    "std_error", "conf_low", "conf_high",
                     "effect_direction", "q_value")]
 table1$Annotation <- protein_annotations[table1$biomarker]
+table1$CI <- sprintf("[%.2f, %.2f]", table1$conf_low, table1$conf_high)
 table1 <- table1[, c("biomarker", "Annotation", "auc_raw",
-                      "auc_strength", "effect_direction", "q_value")]
+                      "auc_strength", "std_error", "CI",
+                      "effect_direction", "q_value")]
 colnames(table1) <- c("Protein", "Annotation", "AUC (raw)",
-                       "AUC (strength)", "Direction", "q-value")
+                       "AUC (strength)", "SE", "95% CI",
+                       "Direction", "q-value")
 rownames(table1) <- NULL
-knitr::kable(table1, digits = c(0, 0, 3, 3, 0, 0),
+knitr::kable(table1, digits = c(0, 0, 3, 3, 3, 0, 0, 0),
              caption = paste("Proteins significant at q < 0.05,",
-             "rituximab vs. placebo on-treatment (Timepoint 3, n = 44).",
+             "rituximab vs. placebo on-treatment (Timepoint 3, n = 44,",
+             "~21-23 per arm). SE = DeLong standard error.",
              "All eight are lower_in_positive -- depleted by B-cell ablation."))
 ```
 
