@@ -184,9 +184,15 @@ table1 <- hits[, c("biomarker", "auc_raw", "auc_strength",
                     "std_error", "conf_low", "conf_high",
                     "effect_direction", "q_value")]
 table1$Annotation <- protein_annotations[table1$biomarker]
-table1$CI <- sprintf("[%.2f, %.2f]", table1$conf_low, table1$conf_high)
+
+# Transform CI to auc_strength scale: for raw < 0.5, strength = 1 - raw
+# CI on strength scale: [1 - conf_high, 1 - conf_low]
+table1$strength_low  <- pmax(1 - table1$conf_high, 0)
+table1$strength_high <- pmin(1 - table1$conf_low,  1)
+table1$CI_str <- sprintf("[%.2f, %.2f]", table1$strength_low, table1$strength_high)
+
 table1 <- table1[, c("biomarker", "Annotation", "auc_raw",
-                      "auc_strength", "std_error", "CI",
+                      "auc_strength", "std_error", "CI_str",
                       "effect_direction", "q_value")]
 colnames(table1) <- c("Protein", "Annotation", "AUC (raw)",
                        "AUC (strength)", "SE", "95% CI",
