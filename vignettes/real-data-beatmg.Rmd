@@ -224,13 +224,13 @@ proteome.
 
 If you use aucmat, please cite:
 
-> Van Hung (Huynh) TRAN. (2026). *vanhungtran/aucmat: aucmat v.0.1.0*
+> Lucas VH Huynh-Tran. (2026). *vanhungtran/aucmat: aucmat v.0.1.0*
 > (Version aucmat) [Computer software]. Zenodo.
 > https://doi.org/10.5281/zenodo.21532413
 
 ```bibtex
 @software{tran_aucmat_2026,
-  author    = {Van Hung (Huynh) Tran},
+  author    = {Lucas VH Huynh-Tran},
   title     = {{vanhungtran/aucmat: aucmat v.0.1.0}},
   year      = {2026},
   version   = {aucmat},
