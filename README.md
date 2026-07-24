@@ -8,6 +8,7 @@
 <a href="https://lifecycle.r-lib.org/articles/stages.html"><img src="https://img.shields.io/badge/lifecycle-experimental-orange.svg" alt="Lifecycle: experimental" /></a>
 <a href="https://github.com/vanhungtran/aucmat/actions/workflows/R-CMD-check.yaml"><img src="https://github.com/vanhungtran/aucmat/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check" /></a>
 <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
+<a href="https://doi.org/10.5281/zenodo.21532413"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.21532413.svg" alt="DOI" /></a>
 </p>
 
 **Scalable and statistically principled ROC analysis for high-dimensional biomarker matrices in R.**
@@ -848,14 +849,19 @@ Full pkgdown site: <https://vanhungtran.github.io/aucmat/>
 
 ## Citation
 
+If you use aucmat in your research, please cite:
+
+> Van Hung (Huynh) TRAN. (2026). *vanhungtran/aucmat: aucmat v.0.1.0* (Version aucmat) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.21532413
+
 ```bibtex
-@software{tran_aucmat,
-  author  = {Lucas VH Huynh-Tran},
-  title   = {aucmat: Scalable and Statistically Principled ROC Analysis
-             for High-Dimensional Biomarker Matrices},
-  year    = {2026},
-  version = {0.1.0},
-  url     = {https://github.com/vanhungtran/aucmat}
+@software{tran_aucmat_2026,
+  author    = {Van Hung (Huynh) Tran},
+  title     = {{vanhungtran/aucmat: aucmat v.0.1.0}},
+  year      = {2026},
+  version   = {aucmat},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.21532413},
+  url       = {https://doi.org/10.5281/zenodo.21532413}
 }
 ```
 
