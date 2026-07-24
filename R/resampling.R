@@ -143,7 +143,6 @@ bootstrap_auc_distribution <- function(x, pos, neg, boot_n = 2000,
     n   <- length(boot_aucs)
     z0  <- stats::qnorm(sum(boot_aucs < point_est, na.rm = TRUE) / n)
     a   <- 0  # acceleration: jackknife not available without original data
-    a   <- 0
     z_a <- stats::qnorm(c(alpha, 1 - alpha))
     alpha1 <- stats::pnorm(z0 + (z0 + z_a[1]) / (1 - a * (z0 + z_a[1])))
     alpha2 <- stats::pnorm(z0 + (z0 + z_a[2]) / (1 - a * (z0 + z_a[2])))

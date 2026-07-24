@@ -66,6 +66,46 @@ test_that("aucmat() handles missing values with featurewise action", {
   expect_equal(fit$results$n_used[fit$results$biomarker == "bm2"], 100)
 })
 
+test_that("featurewise missingness retains valid DeLong inference", {
+  X <- cbind(
+    missing = c(0.1, 0.4, NA, 0.3, 0.8, 0.2, 0.9, 0.6),
+    full = c(0.2, 0.7, 0.3, 0.9, 0.5, 0.1, 0.8, 0.4)
+  )
+  y <- rep(c(0, 1), each = 4)
+
+  fit <- aucmat(
+    X, y, ci = "delong", conf_level = 0.999,
+    na_action = "featurewise"
+  )
+  missing_result <- fit$results[fit$results$biomarker == "missing", ]
+
+  expect_equal(missing_result$status, "ok")
+  expect_true(is.finite(missing_result$std_error))
+  expect_true(is.finite(missing_result$p_value))
+  expect_true(all(fit$results$conf_low >= 0))
+  expect_true(all(fit$results$conf_high <= 1))
+  expect_true(any(fit$results$conf_low == 0))
+  expect_true(any(fit$results$conf_high == 1))
+})
+
+test_that("featurewise bootstrap inference is valid and CIs are bounded", {
+  X <- cbind(
+    missing = c(0.1, 0.4, NA, 0.3, 0.8, 0.2, 0.9, 0.6),
+    full = c(0.2, 0.7, 0.3, 0.9, 0.5, 0.1, 0.8, 0.4)
+  )
+  y <- rep(c(0, 1), each = 4)
+
+  fit <- aucmat(
+    X, y, ci = "bootstrap", conf_level = 0.999,
+    na_action = "featurewise", boot_n = 100, seed = 42
+  )
+
+  expect_true(all(fit$results$status == "ok"))
+  expect_true(all(is.finite(fit$results$std_error)))
+  expect_true(all(fit$results$conf_low >= 0))
+  expect_true(all(fit$results$conf_high <= 1))
+})
+
 test_that("aucmat() handles complete-case action", {
   X <- matrix(rnorm(30 * 4), nrow = 30)
   X[1, 1] <- NA
@@ -75,6 +115,83 @@ test_that("aucmat() handles complete-case action", {
   fit <- aucmat(X, y, ci = "none", na_action = "complete")
   # all biomarkers should have the same n_used (row 1 excluded)
   expect_equal(length(unique(fit$results$n_used)), 1)
+})
+
+test_that("complete-case retained data and sample accounting are consistent", {
+  X <- cbind(a = 1:8, b = 8:1)
+  X[3, 1] <- NA
+  y <- rep(c(0, 1), each = 4)
+  y[2] <- NA
+
+  fit <- aucmat(X, y, ci = "none", na_action = "complete",
+                retain_data = TRUE)
+
+  expect_equal(nrow(fit$X), length(fit$y))
+  expect_equal(fit$sample_summary$n_original, 8)
+  expect_equal(fit$sample_summary$n_excluded_missing_y, 1)
+  expect_equal(fit$sample_summary$n_excluded_complete, 1)
+  expect_equal(fit$sample_summary$n_analysis, 6)
+  expect_equal(
+    fit$sample_summary$n_original,
+    fit$sample_summary$n_excluded_missing_y +
+      fit$sample_summary$n_excluded_complete +
+      fit$sample_summary$n_analysis
+  )
+  expect_equal(fit$results$n_total, rep(8, nrow(fit$results)))
+  expect_equal(fit$results$n_missing, c(1, 0))
+})
+
+test_that("seeded aucmat calls restore both possible RNG states", {
+  X <- cbind(a = c(1, 3, 2, 8, 6, 7), b = c(4, 2, 5, 3, 7, 6))
+  y <- rep(c(0, 1), each = 3)
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) globalenv()$.Random.seed else NULL
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  }, add = TRUE)
+
+  set.seed(99)
+  before <- .Random.seed
+  invisible(aucmat(X, y, ci = "bootstrap", boot_n = 10, seed = 7))
+  expect_identical(.Random.seed, before)
+
+  rm(".Random.seed", envir = globalenv())
+  invisible(aucmat(X, y, ci = "bootstrap", boot_n = 10, seed = 7))
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+})
+
+test_that("aucmat validates inference scalar arguments", {
+  X <- cbind(a = 1:6, b = 6:1)
+  y <- rep(c(0, 1), each = 3)
+
+  for (value in list(NA_real_, NaN, Inf, 0, 1)) {
+    expect_error(aucmat(X, y, conf_level = value), "conf_level")
+  }
+  for (value in list(NA_real_, NaN, Inf, 1, 1.5)) {
+    expect_error(aucmat(X, y, boot_n = value), "boot_n")
+  }
+  for (value in list(NA_real_, NaN, Inf, -1, 1.5)) {
+    expect_error(aucmat(X, y, seed = value), "seed")
+  }
+})
+
+test_that("feature metadata is matched and stored in biomarker order", {
+  X <- cbind(b = 1:6, a = 6:1)
+  y <- rep(c(0, 1), each = 3)
+  metadata <- data.frame(label = c("A", "B"), row.names = c("a", "b"))
+
+  fit <- aucmat(X, y, ci = "none", feature_metadata = metadata)
+
+  expect_identical(rownames(fit$feature_metadata), colnames(X))
+  expect_error(
+    aucmat(X, y, ci = "none",
+           feature_metadata = rbind(metadata, c = data.frame(label = "C"))),
+    "exactly match"
+  )
 })
 
 test_that("aucmat() handles constant and near-constant biomarkers", {

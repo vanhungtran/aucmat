@@ -48,7 +48,8 @@ adjustment will produce \code{NA} q-values.}
 observed values for each biomarker independently.  \code{"complete"} uses
 only subjects with complete observations across all biomarkers.}
 
-\item{boot_n}{Number of bootstrap replicates when \code{ci = "bootstrap"}.}
+\item{boot_n}{Number of bootstrap replicates when \code{ci = "bootstrap"}.
+Must be an integer of at least 2.}
 
 \item{seed}{Optional integer seed for bootstrap reproducibility.}
 

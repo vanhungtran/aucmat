@@ -90,18 +90,6 @@ subset.aucmat_screen <- function(x, subset, ...) {
   r[idx, , drop = FALSE]
 }
 
-# ---- aucmat_compare ---------------------------------------------------------
-
-#' @export
-print.aucmat_compare <- function(x, n = 10L, ...) {
-  cat("<aucmat_compare>  ", nrow(x), " pairwise comparisons\n", sep = "")
-  n_show <- min(n, nrow(x))
-  # strip class to avoid recursive dispatch
-  print.data.frame(x[seq_len(n_show), , drop = FALSE], row.names = FALSE)
-  if (nrow(x) > n_show) cat("... ", nrow(x) - n_show, " more rows\n", sep = "")
-  invisible(x)
-}
-
 # ---- aucmat_stability -------------------------------------------------------
 
 #' @export

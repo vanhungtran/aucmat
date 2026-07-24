@@ -30,6 +30,7 @@
 #'   observed values for each biomarker independently.  `"complete"` uses
 #'   only subjects with complete observations across all biomarkers.
 #' @param boot_n Number of bootstrap replicates when `ci = "bootstrap"`.
+#'   Must be an integer of at least 2.
 #' @param seed Optional integer seed for bootstrap reproducibility.
 #' @param retain_data If `TRUE`, retain `X` and `y` in the result object
 #'   for interactive plotting.  Default `FALSE`.
@@ -72,12 +73,19 @@ aucmat <- function(X,
 
   # ---- 0. Validate scalar arguments ----
   if (!is.numeric(conf_level) || length(conf_level) != 1L ||
+      is.na(conf_level) || !is.finite(conf_level) ||
       conf_level <= 0 || conf_level >= 1)
     stop("conf_level must be a single value in (0, 1).")
-  if (!is.numeric(boot_n) || length(boot_n) != 1L || boot_n < 1L)
-    stop("boot_n must be a single positive integer.")
-  if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L))
-    stop("seed must be a single integer or NULL.")
+  if (!is.numeric(boot_n) || length(boot_n) != 1L ||
+      is.na(boot_n) || !is.finite(boot_n) ||
+      boot_n != floor(boot_n) || boot_n < 2L)
+    stop("boot_n must be a single integer >= 2.")
+  if (!is.null(seed) &&
+      (!is.numeric(seed) || length(seed) != 1L ||
+       is.na(seed) || !is.finite(seed) || seed != floor(seed) ||
+       seed < 0 || seed > .Machine$integer.max))
+    stop("seed must be a single integer between 0 and ",
+         .Machine$integer.max, ", or NULL.")
   if (!is.logical(retain_data) || length(retain_data) != 1L || is.na(retain_data))
     stop("retain_data must be TRUE or FALSE.")
 
@@ -100,12 +108,17 @@ aucmat <- function(X,
     if (!is.data.frame(feature_metadata))
       stop("feature_metadata must be a data.frame or NULL.")
     fm_nms <- rownames(feature_metadata)
-    if (is.null(fm_nms) || !all(cn %in% fm_nms))
-      stop("rownames(feature_metadata) must contain all column names of X.")
+    if (is.null(fm_nms) || anyDuplicated(fm_nms) ||
+        length(fm_nms) != length(cn) || !setequal(fm_nms, cn))
+      stop("rownames(feature_metadata) must exactly match column names of X.")
+    feature_metadata <- feature_metadata[cn, , drop = FALSE]
   }
 
   if (length(y) != nrow(X))
     stop("Length of y (", length(y), ") must match nrow(X) (", nrow(X), ").")
+
+  n_original <- nrow(X)
+  n_missing_original <- colSums(is.na(X))
 
   # Normalise outcome
   y_norm <- .normalize_binary_y(y, positive)
@@ -121,13 +134,11 @@ aucmat <- function(X,
 
   pos <- y_norm == levels(y_norm)[2L]
   neg <- !pos
-  n_original <- nrow(X)      # before any exclusion
 
   if (sum(pos) < 1L || sum(neg) < 1L)
     stop("y must contain at least one positive and one negative observation.")
 
   # ---- 2. Missing-data masks ----
-  n_missing_original <- colSums(is.na(X))
   n_excluded_complete <- 0L
 
   if (na_action == "complete") {
@@ -141,7 +152,6 @@ aucmat <- function(X,
     }
   }
 
-  n_missing <- colSums(is.na(X))
   missing_fraction <- n_missing_original / n_original
   n_analysis <- nrow(X)
 
@@ -157,17 +167,14 @@ aucmat <- function(X,
   results$missing_fraction <- missing_fraction
 
   # ---- 4. Inference ----
-  if (!is.null(seed)) {
-    if (!is.null(globalenv()$.Random.seed)) {
-      old_seed <- globalenv()$.Random.seed
-      on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-    }
-    set.seed(seed)
-  }
-
-  results <- .apply_inference(results, X, pos, neg,
-                               ci = ci, conf_level = conf_level,
-                               boot_n = boot_n, alternative = alternative)
+  results <- with_seed(
+    seed,
+    .apply_inference(
+      results, X, pos, neg,
+      ci = ci, conf_level = conf_level,
+      boot_n = boot_n, alternative = alternative
+    )
+  )
 
   # ---- 5. Multiplicity adjustment ----
   results$q_value <- .adjust_pvalues(results$p_value, method = adjust)
