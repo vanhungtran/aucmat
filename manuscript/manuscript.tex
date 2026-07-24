@@ -630,7 +630,7 @@ AUC & $n=100$ & $n=300$ & $n=500$ \\
 \section{Comparison with Existing R Packages}
 % ==========================================================================
 
-Table~\ref{tab:features} compares \texttt{aucmat} (v0.2.0) with five
+Table~\ref{tab:features} compares \texttt{aucmat} (v0.1.0) with five
 established R packages for ROC analysis and biomarker evaluation.  Features
 are verified against each package's CRAN documentation and published
 literature as of July 2026.
@@ -726,7 +726,7 @@ design.
 
 \subsection{Limitations}
 
-The current version (0.2.0) is restricted to binary outcomes for the primary
+The current version (0.1.0) is restricted to binary outcomes for the primary
 screening workflow (multiclass is available experimentally via
 \texttt{aucmat\_multiclass()}).  The DeLong variance estimator requires
 common subjects for paired comparisons; unpaired comparisons between
@@ -742,7 +742,7 @@ $n < 100$ per class.
 
 \subsection{Future work}
 
-Version~0.2.0 closed the honest-nested-cross-validation gap for panel models
+Version~0.1.0 closed the honest-nested-cross-validation gap for panel models
 identified in the previous release and added two combination methods (a
 closed-form AUC-maximizing linear combination and an unweighted baseline)
 alongside the existing penalized-regression panels.  The development roadmap
