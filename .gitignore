@@ -19,3 +19,6 @@ data-raw/*.csv
 # produces (logo/aucmat_*.{svg,png}) are still tracked and published.
 logo/generate-logo.R
 logo/test-logo-generation.R
+
+# Local editor settings, kept out of version control
+.claude/
